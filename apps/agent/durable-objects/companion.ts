@@ -1,0 +1,507 @@
+import { Buffer } from "node:buffer";
+import { DurableObject } from "cloudflare:workers";
+import { createRegistry, Harness } from "@earendil-works/pi-durable";
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { PiHarness, ROOT_SESSION } from "agents/harness/pi";
+import { webFetchTool } from "agents/webfetch/pi";
+import { webSearchTool } from "agents/websearch/pi";
+import { Lifecycle, type LifecycleJobContext, type LifecycleJobOutcome } from "agents/lifecycle";
+import { defineDurableObject } from "void/durable";
+import type { CloudBindings } from "void/handler";
+import { env } from "void/env";
+import {
+	createXApi,
+	createXSession,
+	InboundMessage,
+	XState,
+	type ChannelName,
+} from "@my-agent/channels";
+import { createSocial, type Place } from "@my-agent/social";
+import { createConversation } from "@my-agent/conversation";
+import { createEvents } from "@my-agent/events";
+import { jev } from "@my-agent/decide";
+import { createMemory, createNowledge } from "@my-agent/memory";
+import { zone } from "@my-agent/core";
+import { createPersona, type Room, type Stored } from "@my-agent/persona";
+import { createRice } from "@my-agent/rice";
+import { createStickers, StickerState } from "@my-agent/stickers";
+import { createDraw } from "@my-agent/draw";
+import { createJournal, createVesper } from "@my-agent/journal";
+import { createLife } from "@my-agent/life";
+import { createPlans } from "@my-agent/plans";
+import { createTriage, Mail, type Delivered } from "@my-agent/triage";
+import { createWorld, createX, daily, retell, statusLinks } from "@my-agent/world";
+import * as v from "valibot";
+import { channel, telegramChannel } from "#channels";
+import character from "#companion/character.md?raw";
+import follow from "#companion/follow.json";
+import people from "#companion/people.json";
+import socialConfig from "#companion/social.json";
+import { markdown } from "#companion/markdown";
+import {
+	describe,
+	gateway,
+	localPaint,
+	openAiCompatible,
+	PAINTER,
+	workersPaint,
+} from "#companion/models";
+import {
+	failuresExtension,
+	gesturesExtension,
+	moduleExtension,
+	personaExtension,
+	stateExtension,
+} from "#companion/pi";
+import { createIntake, Heard } from "#companion/intake";
+import { createRhythm } from "#companion/rhythm";
+import {
+	Appetite,
+	Paper,
+	Reminisce,
+	Share,
+	Timeline,
+	type Arrive,
+	type Source,
+} from "#companion/sources";
+
+const TURN_DELAY_MS = 1500;
+const BUSY_RETRY_MS = 5000;
+const RECENT_LIMIT = 20;
+const ENGAGED_MS = 5 * 60_000;
+const MAX_TURNS = 24;
+const MAX_LINKS = 2;
+
+const Weigh = v.object({ said: v.string() });
+
+class CompanionObject extends DurableObject<CloudBindings> {
+	private readonly sql = this.ctx.storage.sql;
+	private readonly setup = env.MODEL_API_BASE
+		? openAiCompatible(env.MODEL_API_BASE)
+		: gateway(this.env.AI, env.CF_AIG_TOKEN, "companion");
+	private readonly eyes = env.MODEL_API_BASE
+		? this.setup
+		: gateway(this.env.AI, env.CF_AIG_TOKEN, "look");
+	private readonly decide = env.MODEL_API_BASE
+		? null
+		: jev((model, inputs, options) => this.env.AI.run(model, inputs, options), "default");
+	private readonly stickers = createStickers({
+		random: Math.random,
+		decide: this.decide,
+		store: {
+			load: () => v.parse(v.nullish(StickerState, null), this.ctx.storage.kv.get("stickers")),
+			save: (state) => this.ctx.storage.kv.put("stickers", state),
+		},
+	});
+	private readonly triage = createTriage({
+		decide: this.decide,
+		sql: this.sql,
+		markdown: (html) => markdown((file) => this.env.AI.toMarkdown(file), html),
+	});
+	private readonly person = Object.entries(people).find(
+		([principal]) => principal === this.ctx.id.name,
+	);
+	private readonly persona = createPersona({
+		character,
+		theirs: this.person ? this.person[1].timezone : null,
+		store: {
+			load: async () => {
+				const stored = await this.ctx.storage.get<Stored>("persona");
+				return stored === undefined ? null : stored;
+			},
+			save: (snapshot) => this.ctx.storage.put("persona", snapshot),
+		},
+		say: async (utterance) => {
+			const sticker =
+				this.room() === "chat" ? await this.stickers.pick(utterance.text, this.recent()) : null;
+			await this.conversation.say(utterance);
+			if (sticker) await this.conversation.sticker(sticker);
+		},
+		room: () => this.room(),
+		decide: this.decide,
+		clock: Date.now,
+		random: Math.random,
+	});
+	private readonly timezone = this.persona.character.timezone;
+	private readonly memory = createMemory({
+		sql: this.sql,
+		nowledge: createNowledge({
+			url: env.NMEM_API_URL,
+			apiKey: env.NMEM_API_KEY,
+			space: env.NMEM_SPACE,
+			source: "my-agent",
+		}),
+		clock: Date.now,
+		timezone: this.timezone,
+		source: `my-agent-${this.ctx.id.toString()}`,
+		decide: this.decide,
+	});
+	private readonly events = createEvents({
+		sql: this.sql,
+		timezone: this.timezone,
+		theirs: this.persona.theirs,
+	});
+	private readonly arrive: Arrive = async (notices, wake) => {
+		for (const notice of notices)
+			this.events.push({ ...notice, chat: null, ref: null, user: false });
+		if (wake && notices.length) await this.wake(0);
+	};
+	private readonly plans = createPlans({
+		sql: this.sql,
+		clock: Date.now,
+		timezone: this.timezone,
+		theirs: this.persona.theirs,
+		decide: this.decide,
+		wake: (at) => this.plan(at),
+	});
+	private readonly life = createLife({
+		sql: this.sql,
+		clock: Date.now,
+		timezone: this.timezone,
+		random: Math.random,
+	});
+	private readonly draw = createDraw({
+		sql: this.sql,
+		clock: Date.now,
+		timezone: this.timezone,
+		generate: env.MODEL_API_BASE
+			? localPaint(env.MODEL_API_BASE)
+			: workersPaint((input) => this.env.AI.run(PAINTER, input)),
+		show: (image, text) => this.conversation.photo(image, text),
+		here: () => this.room() === "chat",
+	});
+	private readonly journal = env.VESPER_TOKEN
+		? createJournal({
+				vesper: createVesper({ base: env.VESPER_API_BASE, token: env.VESPER_TOKEN }),
+				clock: Date.now,
+				timezone: this.persona.theirs,
+				alone: () => this.place() === "direct",
+			})
+		: null;
+	private readonly conversation = createConversation({
+		sql: this.sql,
+		channel,
+		log: (message) => this.memory.log(message),
+		clock: Date.now,
+		wait: env.REPLY_PACING ? (ms) => scheduler.wait(ms) : null,
+	});
+	private readonly x = createX();
+	private readonly handles = Object.entries(follow).flatMap(([principal, handles]) =>
+		principal === this.ctx.id.name ? handles : [],
+	);
+	private readonly xHandle = Object.entries(socialConfig.x).find(
+		([principal]) => principal === this.ctx.id.name,
+	);
+	private readonly xSession =
+		env.X_CLIENT_ID && env.X_CLIENT_SECRET && this.xHandle
+			? createXSession({
+					client: { id: env.X_CLIENT_ID, secret: env.X_CLIENT_SECRET },
+					handle: this.xHandle[1],
+					load: () => v.parse(v.nullish(XState, null), this.ctx.storage.kv.get("x")),
+					save: (state) => this.ctx.storage.kv.put("x", state),
+					clock: Date.now,
+				})
+			: null;
+	private readonly channelName = Object.entries(socialConfig.channel).find(
+		([principal]) => principal === this.ctx.id.name,
+	);
+	private readonly social = createSocial({
+		sql: this.sql,
+		self: this.persona.character.name,
+		decide: this.decide,
+		answering: () => this.events.answering(),
+		them: () => this.memory.them(),
+		clock: Date.now,
+		timezone: this.timezone,
+		x:
+			this.xSession && this.xHandle
+				? { api: createXApi(this.xSession), handle: this.xHandle[1] }
+				: null,
+		channel: this.channelName ? telegramChannel(this.channelName[1]) : null,
+		place: () => this.place(),
+		picture: (id) => this.draw.picture(id),
+	});
+	private readonly world = createWorld({
+		x: this.x,
+		handles: this.handles,
+		random: Math.random,
+		clock: Date.now,
+	});
+	private readonly sources: Source[] = [
+		new Reminisce({
+			reminisce: () => this.memory.reminisce(),
+			awake: () => this.persona.awake(),
+			arrive: this.arrive,
+			timezone: this.timezone,
+		}),
+		new Share({
+			open: () => this.social.open(),
+			awake: () => this.persona.awake(),
+			arrive: this.arrive,
+			timezone: this.timezone,
+		}),
+		new Paper({
+			daily,
+			curious: () => this.persona.browse(),
+			pick: (stories) => this.triage.news(stories, this.recent()),
+			arrive: this.arrive,
+			timezone: this.timezone,
+		}),
+		...(this.handles.length
+			? [
+					new Timeline({
+						x: this.x,
+						handles: this.handles,
+						curious: () => this.persona.browse(),
+						pick: (posts) => this.triage.posts(posts, this.recent()),
+						arrive: this.arrive,
+					}),
+				]
+			: []),
+		...(env.MODEL_API_BASE
+			? []
+			: createRice({
+					gateway: {
+						url: (provider) => this.env.AI.gateway("default").getUrl(provider),
+						token: env.CF_AIG_TOKEN,
+					},
+					analytics: this.env.ANALYTICS_SQL,
+					clock: Date.now,
+					timezone: this.timezone,
+				})
+		).map((meter) => new Appetite(meter, this.arrive)),
+	];
+	private readonly registry = createRegistry();
+	readonly harness = new PiHarness({
+		harness: ({ storage, context, instrument }) => {
+			this.registry.install(personaExtension(this.persona, this.events));
+			this.registry.install(failuresExtension);
+			for (const module of [
+				this.memory,
+				this.plans,
+				this.life,
+				this.draw,
+				this.world,
+				this.social,
+				...(this.journal ? [this.journal] : []),
+			])
+				this.registry.install(moduleExtension(module));
+			this.registry.install(
+				gesturesExtension({
+					react: (reaction) => this.conversation.react(reaction),
+					unsend: () => this.conversation.unsend(),
+				}),
+			);
+			this.registry.install({
+				name: "web",
+				tools: [webSearchTool({ binding: this.env.AI }), webFetchTool({ binding: this.env.AI })],
+			});
+			this.registry.install(stateExtension(this.persona));
+			return Harness.open(
+				storage,
+				instrument({
+					models: this.setup.models,
+					registry: this.registry,
+					settings: { toolExecution: "sequential", steeringMode: "all", followUpMode: "all" },
+				}),
+				context,
+			);
+		},
+		defaults: { model: this.setup.model, thinkingLevel: "off", maxTurns: MAX_TURNS },
+	});
+	readonly lifecycle = this.sources.reduce(
+		(lifecycle, source) => lifecycle.use(source),
+		Lifecycle.install(this).use(this.harness),
+	);
+	private readonly intake = createIntake({
+		conversation: this.conversation,
+		events: this.events,
+		persona: this.persona,
+		recent: () => this.recent(),
+		look: (name, ref) => this.look(name, ref),
+		links: (text) =>
+			Promise.all(
+				statusLinks(text)
+					.slice(0, MAX_LINKS)
+					.map(async ({ handle, id }) => retell(await this.x.status(handle, id))),
+			),
+		delay: () => this.life.delay(this.memory.spoke(Date.now() - ENGAGED_MS)),
+		wake: (delay) => this.wake(delay),
+		tick: () => this.tick(),
+		mine: (origin) => this.social.mine(origin),
+		perceive: async (id, heard) => {
+			await this.lifecycle.jobs.push({
+				id: `perceive:${id}`,
+				fn: "perceive",
+				time: Date.now(),
+				payload: heard,
+			});
+		},
+	});
+	private readonly rhythm = createRhythm({
+		persona: this.persona,
+		memory: this.memory,
+		plans: this.plans,
+		life: this.life,
+		arrive: this.arrive,
+		tick: () => this.tick(),
+		resume: () => this.resume(),
+	});
+	async onStart() {
+		const { model } = this.setup;
+		const root = await this.harness.conversation(ROOT_SESSION);
+		await root.configure(
+			{
+				model: { provider: model.provider, modelId: model.id },
+				thinkingLevel: "off",
+				maxTurns: MAX_TURNS,
+			},
+			BACKGROUND_CONTEXT,
+		);
+		for (const job of this.rhythm.arm(Date.now()))
+			if (!this.lifecycle.jobs.get(job.id)) await this.lifecycle.jobs.push(job);
+	}
+
+	async xLogin(redirect: string) {
+		if (!this.xSession) throw new Error("X is not configured for this principal");
+		return this.xSession.begin(redirect, `${this.ctx.id.name}.${crypto.randomUUID()}`);
+	}
+
+	async xCallback(redirect: string, state: string, code: string) {
+		if (!this.xSession) throw new Error("X is not configured for this principal");
+		return this.xSession.finish(redirect, state, code);
+	}
+
+	async status() {
+		const awake = await this.persona.awake();
+		const busy = await this.harness.session().busy();
+		const jobs = this.lifecycle.jobs.list().toSorted((a, b) => a.time - b.time);
+		const next = jobs.at(0);
+		return [
+			`模型：${this.setup.model.id}`,
+			`状态：${awake ? "醒着" : "睡着"}${busy ? "，正在回复" : ""}`,
+			`待办任务：${jobs.length}${next ? `，下一个 ${next.fn} 于 ${zone(this.persona.theirs).stamp(next.time)}` : ""}`,
+		].join("\n");
+	}
+
+	async receive(message: InboundMessage) {
+		await this.lifecycle.jobs.push({
+			id: `read:${message.channel}:${message.eventId}`,
+			fn: "read",
+			time: Date.now(),
+			payload: message,
+		});
+	}
+
+	async mail(mail: Delivered) {
+		await this.lifecycle.jobs.push({
+			id: `mail:${mail.at}`,
+			fn: "mail",
+			time: Date.now(),
+			payload: mail,
+		});
+	}
+
+	async onJob({ job }: LifecycleJobContext) {
+		if (job.fn === "read") return this.intake.read(v.parse(InboundMessage, job.payload), true);
+		if (job.fn === "perceive") return this.intake.perceive(v.parse(Heard, job.payload));
+		if (job.fn === "turn") return this.turn();
+		if (job.fn === "weigh") return this.weigh(v.parse(Weigh, job.payload).said);
+		if (job.fn === "heartbeat") return this.rhythm.heartbeat();
+		if (job.fn === "night") return this.rhythm.night();
+		if (job.fn === "plan" || job.fn === "task" || job.fn === "agenda") return this.rhythm.plan();
+		if (job.fn === "mail") return this.triageMail(v.parse(Mail, job.payload));
+		throw new Error(`Unknown job ${job.fn}`);
+	}
+
+	async onJobError({ job }: LifecycleJobContext, error: unknown) {
+		console.error(`Job ${job.fn} failed`, error);
+		if (job.fn === "read") await this.intake.read(v.parse(InboundMessage, job.payload), false);
+		if (job.fn === "perceive") await this.intake.missed();
+	}
+
+	private room(): Room {
+		const here = this.conversation.here();
+		return here === null ? "none" : here.comment ? "comment" : "chat";
+	}
+
+	private place(): Place {
+		const here = this.conversation.here();
+		if (here === null) throw new Error("No turn has begun in any chat");
+		return here.direct ? "direct" : "group";
+	}
+
+	private recent() {
+		return this.memory.recent(RECENT_LIMIT);
+	}
+
+	private async triageMail(mail: Mail) {
+		const notice = await this.triage.mail(mail);
+		if (!notice) return;
+		await this.arrive([notice], await this.persona.awake());
+	}
+
+	private async wake(delay: number) {
+		const time = Date.now() + TURN_DELAY_MS + delay;
+		if (delay > 0 && this.lifecycle.jobs.list().some((j) => j.id === "turn" && j.time <= time))
+			return;
+		await this.lifecycle.jobs.push({ id: "turn", fn: "turn", time });
+	}
+
+	private async tick() {
+		const now = Date.now();
+		for (const source of this.sources) await source.tick(now);
+	}
+
+	private async resume() {
+		const queued = this.events.queued(this.conversation.home());
+		if (queued && !queued.said && !this.lifecycle.jobs.get("turn")) await this.wake(0);
+	}
+
+	private async turn(): Promise<LifecycleJobOutcome> {
+		const queued = this.events.queued(this.conversation.home());
+		if (!queued) return;
+		if (queued.chat === null) throw new Error("No direct chat to speak in");
+		const same = queued.chat === this.conversation.current();
+		const busy = (await this.harness.session().busy()) || (await this.harness.pending()).length > 0;
+		if (busy && !same) return { rescheduleAt: Date.now() + BUSY_RETRY_MS };
+		if (!busy) await this.persona.observe({ kind: "wake" });
+		this.persona.recall(queued.said);
+		if (queued.said) {
+			await this.memory.recall(queued.said);
+			await this.lifecycle.jobs.push({
+				id: `weigh:${queued.ids[0]}`,
+				fn: "weigh",
+				time: Date.now(),
+				payload: { said: queued.said },
+			});
+		}
+		await this.harness.submit(queued.input, {
+			operationId: queued.ids.join(" "),
+			whenBusy: busy ? "steer" : "reject",
+		});
+		this.conversation.begin(queued.chat);
+		this.events.done(queued.ids);
+		if (this.events.queued(this.conversation.home()))
+			return { rescheduleAt: Date.now() + TURN_DELAY_MS };
+	}
+
+	private async plan(at: number | null) {
+		if (at === null) await this.lifecycle.jobs.cancel("plan");
+		else await this.lifecycle.jobs.push({ id: "plan", fn: "plan", time: at });
+	}
+
+	private async weigh(said: string) {
+		await this.memory.weigh(said);
+		await this.plans.weigh(said);
+	}
+
+	private async look(name: ChannelName, ref: string) {
+		const image = await channel(name).image(ref);
+		const data = Buffer.from(await image.arrayBuffer()).toString("base64");
+		return describe(this.eyes, { type: "image", data, mimeType: image.type });
+	}
+}
+
+export const Companion = defineDurableObject({ name: "companion", class: CompanionObject });
+export default Companion;

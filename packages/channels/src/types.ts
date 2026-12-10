@@ -1,0 +1,122 @@
+import * as v from "valibot";
+
+const ChannelName = v.picklist(["telegram", "feishu"]);
+export type ChannelName = v.InferOutput<typeof ChannelName>;
+
+export type Reaction =
+	| "heart"
+	| "like"
+	| "laugh"
+	| "hug"
+	| "cry"
+	| "think"
+	| "wow"
+	| "shy"
+	| "fire"
+	| "party";
+
+export const REACTIONS: Reaction[] = [
+	"heart",
+	"like",
+	"laugh",
+	"hug",
+	"cry",
+	"think",
+	"wow",
+	"shy",
+	"fire",
+	"party",
+];
+
+const ChannelAddress = v.object({ chatId: v.string(), replyTo: v.nullable(v.string()) });
+export type ChannelAddress = v.InferOutput<typeof ChannelAddress>;
+
+const Attachment = v.variant("kind", [
+	v.object({ kind: v.literal("image"), ref: v.string() }),
+	v.object({ kind: v.literal("frame"), ref: v.string(), what: v.picklist(["animation", "video"]) }),
+	v.object({ kind: v.literal("sticker"), emoji: v.nullable(v.string()) }),
+	v.object({
+		kind: v.literal("unreadable"),
+		what: v.picklist([
+			"voice",
+			"audio",
+			"video",
+			"animation",
+			"file",
+			"poll",
+			"location",
+			"contact",
+		]),
+	}),
+]);
+export type Attachment = v.InferOutput<typeof Attachment>;
+export type Unreadable = Extract<Attachment, { kind: "unreadable" }>["what"];
+
+const Inbound = {
+	channel: ChannelName,
+	senderId: v.string(),
+	eventId: v.string(),
+	messageId: v.string(),
+	sentAt: v.number(),
+};
+
+const InboundText = v.object({
+	...Inbound,
+	kind: v.picklist(["text", "post"]),
+	address: ChannelAddress,
+	text: v.string(),
+	attachment: v.nullable(Attachment),
+	quoted: v.nullable(v.string()),
+	thread: v.nullable(v.string()),
+	origin: v.nullable(v.string()),
+	from: v.nullable(v.string()),
+	addressed: v.boolean(),
+	direct: v.boolean(),
+});
+export type InboundText = v.InferOutput<typeof InboundText>;
+
+const InboundReaction = v.object({
+	...Inbound,
+	kind: v.literal("reaction"),
+	chatId: v.nullable(v.string()),
+	emoji: v.string(),
+});
+export type InboundReaction = v.InferOutput<typeof InboundReaction>;
+
+export const InboundMessage = v.variant("kind", [InboundText, InboundReaction]);
+export type InboundMessage = v.InferOutput<typeof InboundMessage>;
+
+export const COMMANDS = {
+	status: "查看模型、作息与待办任务",
+	help: "列出可用命令",
+} as const;
+export type Command = keyof typeof COMMANDS;
+
+export interface InboundCommand {
+	kind: "command";
+	channel: ChannelName;
+	senderId: string;
+	eventId: string;
+	address: ChannelAddress;
+	name: Command;
+}
+
+export type OnMessage = (message: InboundMessage | InboundCommand) => Promise<void>;
+
+export type Published = { id: string; refused: null } | { id: null; refused: string };
+
+export interface Channel {
+	send(to: ChannelAddress, text: string, quote: string | null): Promise<string>;
+	publish(chatId: string, text: string, image: Blob | null): Promise<Published>;
+	sticker(to: ChannelAddress, url: string): Promise<void>;
+	photo(to: ChannelAddress, image: Blob): Promise<string>;
+	typing(chatId: string): Promise<void>;
+	react(chatId: string, messageId: string, reaction: Reaction): Promise<void>;
+	unsend(chatId: string, messageId: string): Promise<void>;
+	image(ref: string): Promise<Blob>;
+}
+
+export interface ChannelAdapter {
+	channel: Channel;
+	webhook(onMessage: OnMessage): (request: Request) => Promise<Response>;
+}

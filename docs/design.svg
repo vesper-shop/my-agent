@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 800" width="1400" height="800" role="img" aria-label="Every input becomes an event in one queue inside the Companion; a single turn reads them all and acts through tools.">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5E5D59"/>
+    </marker>
+    <marker id="clay" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#D97757"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="800" rx="20" fill="#FAF9F5"/>
+
+  <g font-family="Georgia, 'Times New Roman', serif" fill="#141413">
+    <text x="40" y="58" font-size="28">my-agent</text>
+  </g>
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="40" y="86" font-size="14" fill="#5E5D59">Every input becomes an event in one queue; a single turn reads them all.</text>
+
+    <g font-size="11" fill="#87867F" letter-spacing="1.2">
+      <text x="40" y="126">OUTSIDE</text>
+      <text x="260" y="126">WORKER</text>
+      <text x="490" y="126">COMPANION · ONE DURABLE OBJECT PER PRINCIPAL</text>
+      <text x="1190" y="126">OUT</text>
+    </g>
+
+    <rect x="470" y="140" width="690" height="620" rx="16" fill="#F0EEE6" stroke="#DEDCD1"/>
+
+    <g fill="#FFFFFF" stroke="#DEDCD1">
+      <rect x="40" y="160" width="180" height="64" rx="10"/>
+      <rect x="40" y="262" width="180" height="64" rx="10"/>
+      <rect x="40" y="380" width="180" height="64" rx="10"/>
+      <rect x="40" y="482" width="180" height="64" rx="10"/>
+      <rect x="260" y="160" width="170" height="166" rx="10"/>
+      <rect x="500" y="160" width="220" height="64" rx="10"/>
+      <rect x="500" y="262" width="220" height="64" rx="10"/>
+      <rect x="500" y="364" width="220" height="120" rx="10"/>
+      <rect x="500" y="496" width="220" height="64" rx="10"/>
+      <rect x="500" y="610" width="380" height="110" rx="10"/>
+      <rect x="930" y="160" width="200" height="120" rx="10"/>
+      <rect x="930" y="330" width="200" height="170" rx="10"/>
+      <rect x="1190" y="330" width="170" height="64" rx="10"/>
+      <rect x="1190" y="430" width="170" height="64" rx="10"/>
+      <rect x="1190" y="530" width="170" height="64" rx="10"/>
+    </g>
+    <rect x="770" y="160" width="110" height="400" rx="12" fill="#FBEFE9" stroke="#D97757" stroke-width="1.5"/>
+
+    <g font-size="14" font-weight="600" fill="#141413">
+      <text x="56" y="187">Telegram · Feishu</text>
+      <text x="56" y="289">Email</text>
+      <text x="56" y="407">X · AIHOT</text>
+      <text x="56" y="509">Usage meters</text>
+      <text x="276" y="187">Entry</text>
+      <text x="516" y="187">read job</text>
+      <text x="516" y="289">triage · Jev</text>
+      <text x="516" y="391">sources</text>
+      <text x="516" y="523">rhythm</text>
+      <text x="516" y="637">persona</text>
+      <text x="946" y="187">turn</text>
+      <text x="946" y="357">tools</text>
+      <text x="1206" y="357">Telegram · Feishu</text>
+      <text x="1206" y="457">Nowledge Mem</text>
+      <text x="1206" y="557">X · @milkybyte</text>
+      <text x="825" y="196" text-anchor="middle">events</text>
+    </g>
+
+    <g font-size="12" fill="#5E5D59">
+      <text x="56" y="208">messages, reactions</text>
+      <text x="56" y="310">every mailbox forwards</text>
+      <text x="56" y="428">198 handles · AI daily</text>
+      <text x="56" y="530">AI Gateway · neurons</text>
+
+      <text x="276" y="212">verify · parse</text>
+      <text x="276" y="232">OWNERS → principal</text>
+      <text x="276" y="252">answers at once</text>
+
+      <text x="276" y="284">/status · /help</text>
+      <text x="276" y="304">owners only, not queued</text>
+
+      <text x="516" y="208">image · X link → words · perceive</text>
+      <text x="516" y="310">which mail, how soon? what to share?</text>
+      <text x="516" y="414">Timeline · Paper · when curious</text>
+      <text x="516" y="434">Appetite · every 3 h</text>
+      <text x="516" y="454">Reminisce · an old diary a day</text>
+      <text x="516" y="474">Share · a post a day</text>
+      <text x="516" y="544">heartbeat · night · tasks</text>
+
+      <text x="516" y="660">mood · emotions · drives · energy</text>
+      <text x="516" y="680">relationship · the user's state</text>
+      <text x="516" y="700">code moves it; the model only senses</text>
+
+      <text x="825" y="222" text-anchor="middle">one queue</text>
+      <text x="825" y="242" text-anchor="middle">in SQLite</text>
+      <text x="825" y="276" text-anchor="middle">dedupe</text>
+      <text x="825" y="296" text-anchor="middle">order</text>
+      <text x="825" y="316" text-anchor="middle">stamp #n · time</text>
+
+      <text x="946" y="208">PiHarness · DeepSeek</text>
+      <text x="946" y="228">all queued events</text>
+      <text x="946" y="248">as one input</text>
+
+      <text x="946" y="378">send: bubbles · one comment</text>
+      <text x="946" y="398">react · unsend · sticker</text>
+      <text x="946" y="418">memory · schedule</text>
+      <text x="946" y="438">web search · fetch</text>
+      <text x="946" y="458">weather · exchange · AI news</text>
+      <text x="946" y="478">X post · channel post · draw</text>
+
+      <text x="1206" y="378">her bubbles · comments</text>
+      <text x="1206" y="478">long-term memory</text>
+      <text x="1206" y="578">OAuth 2.0 · API v2</text>
+    </g>
+
+    <g stroke="#5E5D59" stroke-width="1.4" fill="none" marker-end="url(#arrow)">
+      <line x1="220" y1="192" x2="258" y2="192"/>
+      <line x1="220" y1="294" x2="258" y2="294"/>
+      <line x1="430" y1="192" x2="498" y2="192"/>
+      <line x1="430" y1="294" x2="498" y2="294"/>
+      <line x1="220" y1="412" x2="498" y2="412"/>
+      <polyline points="220,514 450,514 450,448 498,448"/>
+      <line x1="610" y1="364" x2="610" y2="328"/>
+      <line x1="1030" y1="280" x2="1030" y2="328"/>
+      <line x1="1130" y1="362" x2="1188" y2="362"/>
+      <line x1="1130" y1="462" x2="1188" y2="462" marker-start="url(#arrow)"/>
+      <line x1="610" y1="610" x2="610" y2="562"/>
+      <polyline points="880,665 1030,665 1030,502"/>
+      <polyline points="1130,490 1160,490 1160,562 1188,562"/>
+    </g>
+    <g stroke="#D97757" stroke-width="1.6" fill="none" marker-end="url(#clay)">
+      <line x1="720" y1="192" x2="768" y2="192"/>
+      <line x1="720" y1="294" x2="768" y2="294"/>
+      <line x1="720" y1="430" x2="768" y2="430"/>
+      <line x1="720" y1="528" x2="768" y2="528"/>
+      <line x1="880" y1="220" x2="928" y2="220"/>
+    </g>
+
+    <g font-size="11" fill="#5E5D59">
+      <text x="239" y="184" text-anchor="middle">POST</text>
+      <text x="239" y="286" text-anchor="middle">mail</text>
+      <text x="464" y="184" text-anchor="middle">receive</text>
+      <text x="464" y="286" text-anchor="middle">mail()</text>
+      <text x="345" y="404" text-anchor="middle">scroll</text>
+      <text x="335" y="506" text-anchor="middle">every 3 h</text>
+      <text x="618" y="350">picks</text>
+      <text x="1038" y="308">calls</text>
+      <text x="1159" y="354" text-anchor="middle">send</text>
+      <text x="1159" y="454" text-anchor="middle">recall</text>
+      <text x="1174" y="554" text-anchor="middle">post</text>
+      <text x="618" y="590">proactive gate</text>
+      <text x="955" y="657" text-anchor="middle">prompt · temperature · pacing</text>
+    </g>
+    <g font-size="11" fill="#B85F3F">
+      <text x="744" y="184" text-anchor="middle">msg</text>
+      <text x="744" y="286" text-anchor="middle">notice</text>
+      <text x="744" y="422" text-anchor="middle">hunger</text>
+      <text x="744" y="520" text-anchor="middle">prompt</text>
+      <text x="904" y="212" text-anchor="middle">wake</text>
+    </g>
+
+    <text x="40" y="784" font-size="12" fill="#87867F">Orange: the path every input takes into the queue and out to a turn. A message, an urgent mail, hunger, a heartbeat that passes the gate, night or a due task wakes the turn; a picked post, story or memory waits for the next one.</text>
+  </g>
+</svg>

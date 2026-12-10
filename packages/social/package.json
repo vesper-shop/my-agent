@@ -1,0 +1,15 @@
+{
+	"name": "@my-agent/social",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@my-agent/channels": "workspace:*",
+		"@my-agent/core": "workspace:*",
+		"@my-agent/decide": "workspace:*",
+		"valibot": "1.6.0"
+	}
+}

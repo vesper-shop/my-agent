@@ -1,0 +1,8 @@
+{
+	"extends": ["../../tsconfig.json", "./.void/tsconfig.json"],
+	"compilerOptions": {
+		"lib": ["es2024"],
+		"types": ["void/env"]
+	},
+	"include": ["routes", "email", "durable-objects", "src", "tests", "e2e", "*.ts", ".void/*.d.ts"]
+}

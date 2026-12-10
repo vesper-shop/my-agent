@@ -1,0 +1,117 @@
+import type { Api, ImageContent, Model, ModelAuth } from "@earendil-works/pi-ai";
+import { stream, streamSimple } from "@earendil-works/pi-ai/api/openai-completions";
+import { createModels, createProvider, type MutableModels } from "@earendil-works/pi-ai/models";
+import { ofetch } from "ofetch";
+import * as v from "valibot";
+
+const GATEWAY = "default";
+
+const LOOK =
+	"用一两句中文客观描述这张图：画面里有什么、上面的文字、整体氛围。只描述，不评论，不猜拍摄者的心情。";
+
+export interface ModelSetup {
+	models: MutableModels;
+	model: Model<Api>;
+}
+
+function compatible(id: string, reasoning: boolean, auth: () => Promise<ModelAuth>): ModelSetup {
+	const model: Model<"openai-completions"> = {
+		id,
+		name: id,
+		api: "openai-completions",
+		provider: "compatible",
+		baseUrl: "",
+		reasoning,
+		input: ["text", "image"],
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		contextWindow: 128_000,
+		maxTokens: 8192,
+		compat: {
+			supportsDeveloperRole: false,
+			supportsStore: false,
+			maxTokensField: "max_tokens",
+			thinkingFormat: "deepseek",
+		},
+	};
+	const models = createModels();
+	models.setProvider(
+		createProvider({
+			id: "compatible",
+			baseUrl: "",
+			auth: { apiKey: { name: "key", resolve: async () => ({ auth: await auth() }) } },
+			models: [model],
+			api: { stream, streamSimple },
+		}),
+	);
+	return { models, model };
+}
+
+export function gateway(binding: Ai, token: string, route: "companion" | "look"): ModelSetup {
+	return compatible(`dynamic/${route}`, true, async () => ({
+		apiKey: token,
+		baseUrl: await binding.gateway(GATEWAY).getUrl("compat"),
+	}));
+}
+
+export function openAiCompatible(baseUrl: string): ModelSetup {
+	return compatible("local", false, async () => ({ apiKey: "none", baseUrl }));
+}
+
+export async function describe(setup: ModelSetup, image: ImageContent): Promise<string> {
+	const answer = await setup.models.completeSimple(setup.model, {
+		systemPrompt: LOOK,
+		messages: [{ role: "user", content: [image], timestamp: Date.now() }],
+	});
+	if (answer.stopReason === "error")
+		throw new Error(`Image description failed: ${answer.errorMessage}`);
+	return answer.content
+		.flatMap((c) => (c.type === "text" ? [c.text] : []))
+		.join("")
+		.trim();
+}
+
+export type Paint = (prompt: string) => Promise<Blob>;
+
+export const PAINTER = "@cf/black-forest-labs/flux-2-klein-4b";
+const SIDE = "1024";
+
+export interface Multipart {
+	body: ReadableStream<Uint8Array>;
+	contentType: string;
+}
+
+const jpeg = (base64: string) =>
+	new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "image/jpeg" });
+
+export function workersPaint(
+	run: (input: { multipart: Multipart }) => Promise<{ image?: string }>,
+): Paint {
+	return async (prompt) => {
+		const form = new FormData();
+		form.append("prompt", prompt);
+		form.append("width", SIDE);
+		form.append("height", SIDE);
+		const request = new Response(form);
+		const contentType = request.headers.get("content-type");
+		if (request.body === null || contentType === null)
+			throw new Error("Image request form did not serialize");
+		const { image } = await run({ multipart: { body: request.body, contentType } });
+		if (!image) throw new Error("Image generation returned no image");
+		return jpeg(image);
+	};
+}
+
+const Generated = v.object({ data: v.tuple([v.object({ b64_json: v.string() })]) });
+
+export function localPaint(baseUrl: string): Paint {
+	return async (prompt) => {
+		const { data } = v.parse(
+			Generated,
+			await ofetch(`${baseUrl}/images/generations`, {
+				method: "POST",
+				body: { model: "local", prompt, response_format: "b64_json" },
+			}),
+		);
+		return jpeg(data[0].b64_json);
+	};
+}

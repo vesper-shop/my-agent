@@ -1,0 +1,2035 @@
+{
+	"categories": {
+		"happy": "开心、高兴、兴奋",
+		"laugh": "笑出声、觉得好笑、妙",
+		"love": "喜欢、亲近、抱抱",
+		"shy": "害羞、被夸、不好意思",
+		"smug": "得意、调皮、坏笑",
+		"surprised": "吃惊、意外、震惊",
+		"confused": "疑惑、没听懂、想不明白",
+		"speechless": "无语、呆住、沉默",
+		"thinking": "思考、琢磨、有主意了",
+		"nervous": "紧张、心虚、尴尬",
+		"sad": "难过、委屈、想哭",
+		"angry": "生气、不满、哼",
+		"baka": "笨蛋、吐槽对方（亲昵地）",
+		"refuse": "拒绝、不要、嫌弃",
+		"tired": "累了、躺平、放松",
+		"sleep": "困了、晚安、睡觉",
+		"morning": "早安、刚起床",
+		"eat": "吃东西、饿了、喝东西",
+		"work": "学习、工作、忙",
+		"peek": "探头、来了、打招呼",
+		"pat": "被摸头、被捏、被戳",
+		"ok": "好的、嗯嗯、收到、点头",
+		"thanks": "谢谢、拜托",
+		"cheer": "加油、夸夸、恭喜"
+	},
+	"packs": [
+		{
+			"key": "suzume5",
+			"name": "撕梓咩 S5",
+			"display": "sticker",
+			"items": [
+				{
+					"name": "01",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-01.webp",
+					"category": "peek"
+				},
+				{
+					"name": "02",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-02.webp",
+					"category": "eat"
+				},
+				{
+					"name": "03",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-03.webp",
+					"category": "happy"
+				},
+				{
+					"name": "04",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-04.webp",
+					"category": "smug"
+				},
+				{
+					"name": "05",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-05.webp",
+					"category": "eat"
+				},
+				{
+					"name": "06",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-06.webp",
+					"category": "work"
+				},
+				{
+					"name": "07",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-07.webp",
+					"category": "pat"
+				},
+				{
+					"name": "08",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-08.webp",
+					"category": "laugh"
+				},
+				{
+					"name": "09",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-09.webp",
+					"category": "peek"
+				},
+				{
+					"name": "10",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-10.webp",
+					"category": "tired"
+				},
+				{
+					"name": "11",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-11.webp",
+					"category": "tired"
+				},
+				{
+					"name": "12",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-12.webp",
+					"category": "sad"
+				},
+				{
+					"name": "13",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-13.webp",
+					"category": "tired"
+				},
+				{
+					"name": "14",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-14.webp",
+					"category": "happy"
+				},
+				{
+					"name": "15",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-15.webp",
+					"category": "shy"
+				},
+				{
+					"name": "16",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-16.webp",
+					"category": "eat"
+				},
+				{
+					"name": "17",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-17.webp",
+					"category": "pat"
+				},
+				{
+					"name": "18",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-18.webp",
+					"category": "eat"
+				},
+				{
+					"name": "19",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-19.webp",
+					"category": "pat"
+				},
+				{
+					"name": "20",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-20.webp",
+					"category": "happy"
+				},
+				{
+					"name": "21",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-21.webp",
+					"category": "happy"
+				},
+				{
+					"name": "22",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-22.webp",
+					"category": "eat"
+				},
+				{
+					"name": "24",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-24.webp",
+					"category": "shy"
+				},
+				{
+					"name": "25",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-25.webp",
+					"category": "smug"
+				},
+				{
+					"name": "26",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-26.webp",
+					"category": "pat"
+				},
+				{
+					"name": "27",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-27.webp",
+					"category": "peek"
+				},
+				{
+					"name": "28",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-28.webp",
+					"category": "smug"
+				},
+				{
+					"name": "29",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-29.webp",
+					"category": "happy"
+				},
+				{
+					"name": "30",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-30.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "31",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-31.webp",
+					"category": "laugh"
+				},
+				{
+					"name": "32",
+					"value": "https://knowledge.you-find.me/img/sticker-suzume5-32.webp",
+					"category": "laugh"
+				}
+			]
+		},
+		{
+			"key": "baishengnv",
+			"name": "白圣女",
+			"display": "sticker",
+			"items": [
+				{
+					"name": "01",
+					"value": "https://assets.stickers.wiki/img/ce4f5f969439b313ec1d4ff404f4722c.webp",
+					"category": "eat"
+				},
+				{
+					"name": "02",
+					"value": "https://assets.stickers.wiki/img/42d8fb7a23284228e5fed4d31667f088.webp",
+					"category": "eat"
+				},
+				{
+					"name": "03",
+					"value": "https://assets.stickers.wiki/img/158573069a071af6844140b757805d95.webp",
+					"category": "angry"
+				},
+				{
+					"name": "04",
+					"value": "https://assets.stickers.wiki/img/98f6a227f7b6bd34d2f4a9551ae4f56a.webp",
+					"category": "shy"
+				},
+				{
+					"name": "05",
+					"value": "https://assets.stickers.wiki/img/57f52ab2ceaf1addaecca07c53e0da06.webp",
+					"category": "tired"
+				},
+				{
+					"name": "06",
+					"value": "https://assets.stickers.wiki/img/c7320528c44f3f6413df035c64230438.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "07",
+					"value": "https://assets.stickers.wiki/img/7921db6e5c15e1e0531ad77a119a62c6.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "08",
+					"value": "https://assets.stickers.wiki/img/e4fcf18bcada47d4f6cfedaf42303a04.webp",
+					"category": "confused"
+				},
+				{
+					"name": "09",
+					"value": "https://assets.stickers.wiki/img/002338420a874f530af7bb26ac923c61.webp",
+					"category": "refuse"
+				},
+				{
+					"name": "10",
+					"value": "https://assets.stickers.wiki/img/bdd12779f0959b037c4560439b93f857.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "11",
+					"value": "https://assets.stickers.wiki/img/0e43677019a838360ed525367906a981.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "12",
+					"value": "https://assets.stickers.wiki/img/e73b6f92a9f49f809eb1f61b1983922d.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "13",
+					"value": "https://assets.stickers.wiki/img/391c58571c60cc832c65202b80c2c2c9.webp",
+					"category": "peek"
+				},
+				{
+					"name": "14",
+					"value": "https://assets.stickers.wiki/img/392ed5011655a9af743c9054a25a8cff.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "15",
+					"value": "https://assets.stickers.wiki/img/59eae4276ef245c9ffe97923206411fc.webp",
+					"category": "peek"
+				},
+				{
+					"name": "16",
+					"value": "https://assets.stickers.wiki/img/c99f53a1bb3c783dec8a7750b41620bd.webp",
+					"category": "shy"
+				},
+				{
+					"name": "17",
+					"value": "https://assets.stickers.wiki/img/65662177ec6f2a3e8fe5bd16345832e1.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "18",
+					"value": "https://assets.stickers.wiki/img/99d6122ca7caefaf3b3bbef8e8435e64.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "19",
+					"value": "https://assets.stickers.wiki/img/10879daf7370d87685b9506aba2462f4.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "20",
+					"value": "https://assets.stickers.wiki/img/4e508158a5caf87538930cde35b54e30.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "21",
+					"value": "https://assets.stickers.wiki/img/3e26133306299d22775ef4892b264c12.webp",
+					"category": "shy"
+				},
+				{
+					"name": "22",
+					"value": "https://assets.stickers.wiki/img/7c60f95caad53dcca5a371567c17fcd6.webp",
+					"category": "happy"
+				},
+				{
+					"name": "23",
+					"value": "https://assets.stickers.wiki/img/4b89a33e41efa63cd87c95946af9216f.webp",
+					"category": "angry"
+				},
+				{
+					"name": "24",
+					"value": "https://assets.stickers.wiki/img/70c0b4dc8b8bc728f24d4da95337e717.webp",
+					"category": "sad"
+				},
+				{
+					"name": "25",
+					"value": "https://assets.stickers.wiki/img/bb683991ef8519068da68dc6776e504c.webp",
+					"category": "angry"
+				},
+				{
+					"name": "26",
+					"value": "https://assets.stickers.wiki/img/d3dac68d48503b9a3ae0826d7462868b.webp",
+					"category": "shy"
+				},
+				{
+					"name": "27",
+					"value": "https://assets.stickers.wiki/img/babe3c833450625026b658bd205f78b5.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "28",
+					"value": "https://assets.stickers.wiki/img/96c0e18e25a28b8d920452d95412837f.webp",
+					"category": "angry"
+				},
+				{
+					"name": "29",
+					"value": "https://assets.stickers.wiki/img/3548be06850467a60eae9f05885ae203.webp",
+					"category": "shy"
+				},
+				{
+					"name": "30",
+					"value": "https://assets.stickers.wiki/img/f47e3ca8fde58633ab4992c4573d5a93.webp",
+					"category": "baka"
+				},
+				{
+					"name": "31",
+					"value": "https://assets.stickers.wiki/img/8095c10a85be790b1151edd4dca66a91.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "32",
+					"value": "https://assets.stickers.wiki/img/587b147d2ab7b2192ddd1f0adf53d22d.webp",
+					"category": "smug"
+				},
+				{
+					"name": "33",
+					"value": "https://assets.stickers.wiki/img/ece95244cf1d5b06e050c1513078793d.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "34",
+					"value": "https://assets.stickers.wiki/img/dbeeca58e7298bc346356e7ff8d38546.webp",
+					"category": "sad"
+				},
+				{
+					"name": "35",
+					"value": "https://assets.stickers.wiki/img/fb67f9149fc1ca0ceff25ff2a8b8abaa.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "36",
+					"value": "https://assets.stickers.wiki/img/dad5ace881ad5477e5fe131b838175cc.webp",
+					"category": "confused"
+				},
+				{
+					"name": "37",
+					"value": "https://assets.stickers.wiki/img/2ab2100b0c616b24d10e9c27b4f7068d.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "38",
+					"value": "https://assets.stickers.wiki/img/82a12f2d0982440f88a5c30fc3946f06.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "39",
+					"value": "https://assets.stickers.wiki/img/ed6d03ffc44290b97ac134fe4c880500.webp",
+					"category": "shy"
+				},
+				{
+					"name": "40",
+					"value": "https://assets.stickers.wiki/img/1b61c598b143643175887ca273d967d9.webp",
+					"category": "tired"
+				},
+				{
+					"name": "41",
+					"value": "https://assets.stickers.wiki/img/3d39465b4d6a2bca5042e73f71179a50.webp",
+					"category": "shy"
+				},
+				{
+					"name": "42",
+					"value": "https://assets.stickers.wiki/img/4b6718c7147853f35687f3248f032df3.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "43",
+					"value": "https://assets.stickers.wiki/img/61de7072ea260c84ea24392074dd6259.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "44",
+					"value": "https://assets.stickers.wiki/img/868db6bb7ade1ffca554a83a9d9712e6.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "45",
+					"value": "https://assets.stickers.wiki/img/11d849bf19240d448c916e62a47d4cd1.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "46",
+					"value": "https://assets.stickers.wiki/img/64083e700aac74be88e401985c64780b.webp",
+					"category": "shy"
+				},
+				{
+					"name": "47",
+					"value": "https://assets.stickers.wiki/img/d284a8a268e97e8bece6238d0887cee8.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "48",
+					"value": "https://assets.stickers.wiki/img/0e6f429fc7bd92aeb0641b2d7ebf8a08.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "49",
+					"value": "https://assets.stickers.wiki/img/760109e2d62c46853e4ee052d118f251.webp",
+					"category": "angry"
+				},
+				{
+					"name": "50",
+					"value": "https://assets.stickers.wiki/img/7857dde548c9dff7aaee86ec2fa27265.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "51",
+					"value": "https://assets.stickers.wiki/img/d924e82b0c46c7e9a49fe56d6a404a0e.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "52",
+					"value": "https://assets.stickers.wiki/img/c8423fa635b95f239d7710052f5e282f.webp",
+					"category": "shy"
+				},
+				{
+					"name": "53",
+					"value": "https://assets.stickers.wiki/img/265a36bfadcff219ad26add2ef91937d.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "54",
+					"value": "https://assets.stickers.wiki/img/b96ea4a6ada659dc84b0fbe8bc43475d.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "55",
+					"value": "https://assets.stickers.wiki/img/2dacd30ea380c8c5e8322a1b5233cc0e.webp",
+					"category": "baka"
+				},
+				{
+					"name": "56",
+					"value": "https://assets.stickers.wiki/img/92ba13b101e1213c36ec548eb73418eb.webp",
+					"category": "angry"
+				},
+				{
+					"name": "57",
+					"value": "https://assets.stickers.wiki/img/49afe52027cb8f89a81863160759a796.webp",
+					"category": "peek"
+				},
+				{
+					"name": "58",
+					"value": "https://assets.stickers.wiki/img/90842fb04a3f97954cb48a39a5036376.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "59",
+					"value": "https://assets.stickers.wiki/img/50fbb1c299b3801001ce8ed04e689ceb.webp",
+					"category": "confused"
+				},
+				{
+					"name": "60",
+					"value": "https://assets.stickers.wiki/img/8aae6312b40a0d7f636c0c6c7f1e3fb9.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "61",
+					"value": "https://assets.stickers.wiki/img/b9da37af03a0436aed15a915ea50402a.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "62",
+					"value": "https://assets.stickers.wiki/img/ccbe25e6efa5cac959ecc955305d01d1.webp",
+					"category": "confused"
+				},
+				{
+					"name": "63",
+					"value": "https://assets.stickers.wiki/img/4bd5529ccd5ec32641eeb3f4839c514a.webp",
+					"category": "confused"
+				},
+				{
+					"name": "64",
+					"value": "https://assets.stickers.wiki/img/fe47ab30f3dca94c09545d0e31be5d9d.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "65",
+					"value": "https://assets.stickers.wiki/img/f04c458ae8186c735d76dc1b5341560a.webp",
+					"category": "baka"
+				},
+				{
+					"name": "66",
+					"value": "https://assets.stickers.wiki/img/42bff5f465678722ea83d49b9eee7f2a.webp",
+					"category": "sad"
+				},
+				{
+					"name": "67",
+					"value": "https://assets.stickers.wiki/img/65093eb79b42a0e1778b7280850fa101.webp",
+					"category": "tired"
+				},
+				{
+					"name": "68",
+					"value": "https://assets.stickers.wiki/img/5b77ba3930c5b347b80ea418861fcccc.webp",
+					"category": "shy"
+				},
+				{
+					"name": "69",
+					"value": "https://assets.stickers.wiki/img/c334953887fb82f0a04fd2f7eade55a3.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "70",
+					"value": "https://assets.stickers.wiki/img/b30979a9bf0419f8178bd649e60f56ba.webp",
+					"category": "angry"
+				},
+				{
+					"name": "71",
+					"value": "https://assets.stickers.wiki/img/4da0f095590cbaf13fa750a34cf1f96a.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "72",
+					"value": "https://assets.stickers.wiki/img/b534def0f28150e1940352264b8b8237.webp",
+					"category": "refuse"
+				},
+				{
+					"name": "73",
+					"value": "https://assets.stickers.wiki/img/276795441fbf8cac9c99b744c38d5eef.webp",
+					"category": "tired"
+				},
+				{
+					"name": "74",
+					"value": "https://assets.stickers.wiki/img/4fe76d85598f58a4b5645db2dc1b0c2c.webp",
+					"category": "confused"
+				},
+				{
+					"name": "75",
+					"value": "https://assets.stickers.wiki/img/96eddcc39e8f9b67f0ac15b2224acb27.webp",
+					"category": "shy"
+				},
+				{
+					"name": "76",
+					"value": "https://assets.stickers.wiki/img/55e1162cb6b0604e0076c04ea1f6cb3c.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "77",
+					"value": "https://assets.stickers.wiki/img/88cd551e5983c4a6ade727a1816d547e.webp",
+					"category": "eat"
+				},
+				{
+					"name": "78",
+					"value": "https://assets.stickers.wiki/img/66d785bd636ebb5949863b425ab42cd8.webp",
+					"category": "shy"
+				},
+				{
+					"name": "79",
+					"value": "https://assets.stickers.wiki/img/ec507479a9778e83b1598c719277427f.webp",
+					"category": "shy"
+				},
+				{
+					"name": "80",
+					"value": "https://assets.stickers.wiki/img/48a651facd0b794ec2ae1fbc424c875b.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "81",
+					"value": "https://assets.stickers.wiki/img/d8147bf9ff5f81364523381e8c42ba30.webp",
+					"category": "tired"
+				},
+				{
+					"name": "82",
+					"value": "https://assets.stickers.wiki/img/54aafc7fb5b82baf3da939861c80413a.webp",
+					"category": "confused"
+				},
+				{
+					"name": "83",
+					"value": "https://assets.stickers.wiki/img/e75328cb15dfbb722ffcdc4c3b485388.webp",
+					"category": "sad"
+				},
+				{
+					"name": "84",
+					"value": "https://assets.stickers.wiki/img/41887e000ba479a5fe9a2fd19f4a4951.webp",
+					"category": "eat"
+				},
+				{
+					"name": "85",
+					"value": "https://assets.stickers.wiki/img/cb8d2ca62d3d1adf21f8dfc66e8bc9e5.webp",
+					"category": "shy"
+				},
+				{
+					"name": "86",
+					"value": "https://assets.stickers.wiki/img/c3dc65b85e97d909870a438cd3861e5d.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "87",
+					"value": "https://assets.stickers.wiki/img/f76481ebce93990adde72699ddf66795.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "88",
+					"value": "https://assets.stickers.wiki/img/cc8bd795f104274e7296b9aca62322f5.webp",
+					"category": "shy"
+				},
+				{
+					"name": "89",
+					"value": "https://assets.stickers.wiki/img/8ac09f56cdb1f38f347231a77b637a6e.webp",
+					"category": "confused"
+				},
+				{
+					"name": "90",
+					"value": "https://assets.stickers.wiki/img/18742fd33a9dbce0f68451df2d321a49.webp",
+					"category": "refuse"
+				},
+				{
+					"name": "91",
+					"value": "https://assets.stickers.wiki/img/46d67b47a83fd39585f048b0a0a9e138.webp",
+					"category": "angry"
+				},
+				{
+					"name": "92",
+					"value": "https://assets.stickers.wiki/img/6cd019e565bb55a3790f49a49de3b713.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "94",
+					"value": "https://assets.stickers.wiki/img/fa497b12b3c3175254c0a6fbcf05f1c2.webp",
+					"category": "confused"
+				},
+				{
+					"name": "95",
+					"value": "https://assets.stickers.wiki/img/d18d28ec7ef9dfbbceb60b8a75096c06.webp",
+					"category": "eat"
+				},
+				{
+					"name": "96",
+					"value": "https://assets.stickers.wiki/img/49869a1b2ee7990bc329957de1bb03be.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "97",
+					"value": "https://assets.stickers.wiki/img/c334953887fb82f0a04fd2f7eade55a3.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "98",
+					"value": "https://assets.stickers.wiki/img/b2187874798c4a29afa78ffecceb52c0.webp",
+					"category": "confused"
+				},
+				{
+					"name": "99",
+					"value": "https://assets.stickers.wiki/img/acb7a3f0841a5a9ddf2226c5decc697b.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "100",
+					"value": "https://assets.stickers.wiki/img/ca9fb8a7d31a3db957473d9836a75dd5.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "101",
+					"value": "https://assets.stickers.wiki/img/776fb5e9b602b1f9553fa52c6d75fe2f.webp",
+					"category": "shy"
+				},
+				{
+					"name": "102",
+					"value": "https://assets.stickers.wiki/img/7aa491f1f5bb0e3aadc17ea7cc713078.webp",
+					"category": "shy"
+				},
+				{
+					"name": "103",
+					"value": "https://assets.stickers.wiki/img/00a9262cc856ecbabbf813adafb3c4ad.webp",
+					"category": "smug"
+				},
+				{
+					"name": "104",
+					"value": "https://assets.stickers.wiki/img/0c224f738bb3f00adc9ba98fe8faf333.webp",
+					"category": "angry"
+				},
+				{
+					"name": "105",
+					"value": "https://assets.stickers.wiki/img/704abb05401e62d82d658865c158d580.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "106",
+					"value": "https://assets.stickers.wiki/img/f468c0ef0c90e82f421f6517b68c2a88.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "107",
+					"value": "https://assets.stickers.wiki/img/dcb80cd8185f3019c1daab50af63feb7.webp",
+					"category": "work"
+				},
+				{
+					"name": "108",
+					"value": "https://assets.stickers.wiki/img/e4f6c1b102c883d182f5c13ba6443145.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "109",
+					"value": "https://assets.stickers.wiki/img/83b8e81faf2eeab8f623794823e3d250.webp",
+					"category": "angry"
+				},
+				{
+					"name": "110",
+					"value": "https://assets.stickers.wiki/img/5f71763fd5a88f62dee602d72da9875c.webp",
+					"category": "shy"
+				},
+				{
+					"name": "111",
+					"value": "https://assets.stickers.wiki/img/7d879bde6de929de7722745f0b281164.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "112",
+					"value": "https://assets.stickers.wiki/img/e8331c8eddde882c18dbd2e2f9f697cf.webp",
+					"category": "confused"
+				},
+				{
+					"name": "113",
+					"value": "https://assets.stickers.wiki/img/c286cefa241e391882ab91086b3f0224.webp",
+					"category": "shy"
+				},
+				{
+					"name": "114",
+					"value": "https://assets.stickers.wiki/img/b8f93b13f7f5c90e2a3266a4af3feab1.webp",
+					"category": "angry"
+				},
+				{
+					"name": "115",
+					"value": "https://assets.stickers.wiki/img/497c090bfa7f0f695dd72761a87c633e.webp",
+					"category": "eat"
+				},
+				{
+					"name": "116",
+					"value": "https://assets.stickers.wiki/img/22195700f86b130376a13b25b0eaf606.webp",
+					"category": "shy"
+				},
+				{
+					"name": "117",
+					"value": "https://assets.stickers.wiki/img/121f7b3f1bb5e1a6625cb38fa6b66e67.webp",
+					"category": "smug"
+				}
+			]
+		},
+		{
+			"key": "denghuoju8",
+			"name": "灯火橘8 @zhaxia_cn",
+			"display": "sticker",
+			"items": [
+				{
+					"name": "01",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-01.webp",
+					"category": "happy"
+				},
+				{
+					"name": "02",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-02.webp",
+					"category": "sad"
+				},
+				{
+					"name": "03",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-03.webp",
+					"category": "eat"
+				},
+				{
+					"name": "04",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-04.webp",
+					"category": "eat"
+				},
+				{
+					"name": "05",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-05.webp",
+					"category": "confused"
+				},
+				{
+					"name": "06",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-06.webp",
+					"category": "eat"
+				},
+				{
+					"name": "07",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-07.webp",
+					"category": "morning"
+				},
+				{
+					"name": "08",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-08.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "09",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-09.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "10",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-10.webp",
+					"category": "sad"
+				},
+				{
+					"name": "11",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-11.webp",
+					"category": "work"
+				},
+				{
+					"name": "12",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-12.webp",
+					"category": "work"
+				},
+				{
+					"name": "13",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-13.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "14",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-14.webp",
+					"category": "happy"
+				},
+				{
+					"name": "15",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-15.webp",
+					"category": "sad"
+				},
+				{
+					"name": "16",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-16.webp",
+					"category": "refuse"
+				},
+				{
+					"name": "17",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-17.webp",
+					"category": "eat"
+				},
+				{
+					"name": "18",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-18.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "19",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-19.webp",
+					"category": "smug"
+				},
+				{
+					"name": "20",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-20.webp",
+					"category": "smug"
+				},
+				{
+					"name": "21",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-21.webp",
+					"category": "love"
+				},
+				{
+					"name": "22",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-22.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "23",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-23.webp",
+					"category": "eat"
+				},
+				{
+					"name": "24",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-24.webp",
+					"category": "love"
+				},
+				{
+					"name": "25",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-25.webp",
+					"category": "sad"
+				},
+				{
+					"name": "26",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-26.webp",
+					"category": "confused"
+				},
+				{
+					"name": "27",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-27.webp",
+					"category": "morning"
+				},
+				{
+					"name": "28",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-28.webp",
+					"category": "smug"
+				},
+				{
+					"name": "29",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-29.webp",
+					"category": "peek"
+				},
+				{
+					"name": "30",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-30.webp",
+					"category": "happy"
+				},
+				{
+					"name": "31",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-31.webp",
+					"category": "happy"
+				},
+				{
+					"name": "32",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-32.webp",
+					"category": "smug"
+				},
+				{
+					"name": "33",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-33.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "34",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-34.webp",
+					"category": "laugh"
+				},
+				{
+					"name": "35",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-35.webp",
+					"category": "sad"
+				},
+				{
+					"name": "36",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-36.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "37",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-37.webp",
+					"category": "tired"
+				},
+				{
+					"name": "38",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-38.webp",
+					"category": "angry"
+				},
+				{
+					"name": "39",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-39.webp",
+					"category": "pat"
+				},
+				{
+					"name": "40",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-40.webp",
+					"category": "eat"
+				},
+				{
+					"name": "41",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-41.webp",
+					"category": "love"
+				},
+				{
+					"name": "42",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-42.webp",
+					"category": "love"
+				},
+				{
+					"name": "43",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-43.webp",
+					"category": "work"
+				},
+				{
+					"name": "44",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-44.webp",
+					"category": "happy"
+				},
+				{
+					"name": "45",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-45.webp",
+					"category": "love"
+				},
+				{
+					"name": "46",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-46.webp",
+					"category": "angry"
+				},
+				{
+					"name": "47",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-47.webp",
+					"category": "love"
+				},
+				{
+					"name": "48",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-48.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "49",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-49.webp",
+					"category": "angry"
+				},
+				{
+					"name": "50",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-50.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "51",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-51.webp",
+					"category": "work"
+				},
+				{
+					"name": "52",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-52.webp",
+					"category": "eat"
+				},
+				{
+					"name": "53",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-53.webp",
+					"category": "pat"
+				},
+				{
+					"name": "54",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-54.webp",
+					"category": "work"
+				},
+				{
+					"name": "55",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-55.webp",
+					"category": "angry"
+				},
+				{
+					"name": "56",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-56.webp",
+					"category": "work"
+				},
+				{
+					"name": "57",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-57.webp",
+					"category": "smug"
+				},
+				{
+					"name": "58",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-58.webp",
+					"category": "smug"
+				},
+				{
+					"name": "59",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-59.webp",
+					"category": "work"
+				},
+				{
+					"name": "60",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-60.webp",
+					"category": "smug"
+				},
+				{
+					"name": "61",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-61.webp",
+					"category": "peek"
+				},
+				{
+					"name": "63",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-63.webp",
+					"category": "pat"
+				},
+				{
+					"name": "64",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-64.webp",
+					"category": "shy"
+				},
+				{
+					"name": "65",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-65.webp",
+					"category": "laugh"
+				},
+				{
+					"name": "66",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-66.webp",
+					"category": "happy"
+				},
+				{
+					"name": "67",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-67.webp",
+					"category": "pat"
+				},
+				{
+					"name": "68",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-68.webp",
+					"category": "tired"
+				},
+				{
+					"name": "69",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-69.webp",
+					"category": "smug"
+				},
+				{
+					"name": "70",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-70.webp",
+					"category": "pat"
+				},
+				{
+					"name": "71",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-71.webp",
+					"category": "angry"
+				},
+				{
+					"name": "72",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-72.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "73",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-73.webp",
+					"category": "work"
+				},
+				{
+					"name": "74",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-74.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "75",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-75.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "76",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-76.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "77",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-77.webp",
+					"category": "smug"
+				},
+				{
+					"name": "78",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-78.webp",
+					"category": "happy"
+				},
+				{
+					"name": "79",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-79.webp",
+					"category": "happy"
+				},
+				{
+					"name": "80",
+					"value": "https://knowledge.you-find.me/img/sticker-denghuoju8-80.webp",
+					"category": "tired"
+				}
+			]
+		},
+		{
+			"key": "daimaoext2",
+			"name": "呆猫八条集合包 #2",
+			"display": "sticker",
+			"items": [
+				{
+					"name": "01",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-01.webp",
+					"category": "happy"
+				},
+				{
+					"name": "02",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-02.webp",
+					"category": "smug"
+				},
+				{
+					"name": "03",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-03.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "04",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-04.webp",
+					"category": "love"
+				},
+				{
+					"name": "05",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-05.webp",
+					"category": "pat"
+				},
+				{
+					"name": "06",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-06.webp",
+					"category": "peek"
+				},
+				{
+					"name": "07",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-07.webp",
+					"category": "angry"
+				},
+				{
+					"name": "08",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-08.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "09",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-09.webp",
+					"category": "smug"
+				},
+				{
+					"name": "10",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-10.webp",
+					"category": "sad"
+				},
+				{
+					"name": "11",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-11.webp",
+					"category": "smug"
+				},
+				{
+					"name": "12",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-12.webp",
+					"category": "shy"
+				},
+				{
+					"name": "13",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-13.webp",
+					"category": "love"
+				},
+				{
+					"name": "14",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-14.webp",
+					"category": "sad"
+				},
+				{
+					"name": "15",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-15.webp",
+					"category": "peek"
+				},
+				{
+					"name": "16",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-16.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "17",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-17.webp",
+					"category": "sad"
+				},
+				{
+					"name": "18",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-18.webp",
+					"category": "sad"
+				},
+				{
+					"name": "19",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-19.webp",
+					"category": "happy"
+				},
+				{
+					"name": "20",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-20.webp",
+					"category": "shy"
+				},
+				{
+					"name": "21",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-21.webp",
+					"category": "love"
+				},
+				{
+					"name": "22",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-22.webp",
+					"category": "smug"
+				},
+				{
+					"name": "23",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-23.webp",
+					"category": "smug"
+				},
+				{
+					"name": "24",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-24.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "25",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-25.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "26",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-26.webp",
+					"category": "ok"
+				},
+				{
+					"name": "27",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-27.webp",
+					"category": "confused"
+				},
+				{
+					"name": "28",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-28.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "29",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-29.webp",
+					"category": "shy"
+				},
+				{
+					"name": "30",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-30.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "31",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-31.webp",
+					"category": "sad"
+				},
+				{
+					"name": "32",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-32.webp",
+					"category": "laugh"
+				},
+				{
+					"name": "33",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-33.webp",
+					"category": "happy"
+				},
+				{
+					"name": "34",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-34.webp",
+					"category": "smug"
+				},
+				{
+					"name": "35",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-35.webp",
+					"category": "eat"
+				},
+				{
+					"name": "36",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-36.webp",
+					"category": "smug"
+				},
+				{
+					"name": "37",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-37.webp",
+					"category": "ok"
+				},
+				{
+					"name": "38",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-38.webp",
+					"category": "refuse"
+				},
+				{
+					"name": "39",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-39.webp",
+					"category": "smug"
+				},
+				{
+					"name": "40",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-40.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "41",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-41.webp",
+					"category": "love"
+				},
+				{
+					"name": "42",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-42.webp",
+					"category": "happy"
+				},
+				{
+					"name": "43",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-43.webp",
+					"category": "shy"
+				},
+				{
+					"name": "44",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-44.webp",
+					"category": "sad"
+				},
+				{
+					"name": "45",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-45.webp",
+					"category": "smug"
+				},
+				{
+					"name": "46",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-46.webp",
+					"category": "work"
+				},
+				{
+					"name": "47",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-47.webp",
+					"category": "angry"
+				},
+				{
+					"name": "48",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-48.webp",
+					"category": "shy"
+				},
+				{
+					"name": "49",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-49.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "50",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-50.webp",
+					"category": "tired"
+				},
+				{
+					"name": "51",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-51.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "52",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-52.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "53",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-53.webp",
+					"category": "smug"
+				},
+				{
+					"name": "54",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-54.webp",
+					"category": "love"
+				},
+				{
+					"name": "55",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-55.webp",
+					"category": "happy"
+				},
+				{
+					"name": "56",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-56.webp",
+					"category": "shy"
+				},
+				{
+					"name": "57",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-57.webp",
+					"category": "pat"
+				},
+				{
+					"name": "58",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-58.webp",
+					"category": "confused"
+				},
+				{
+					"name": "59",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-59.webp",
+					"category": "sad"
+				},
+				{
+					"name": "60",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-60.webp",
+					"category": "pat"
+				},
+				{
+					"name": "61",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-61.webp",
+					"category": "pat"
+				},
+				{
+					"name": "62",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-62.webp",
+					"category": "love"
+				},
+				{
+					"name": "63",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-63.webp",
+					"category": "happy"
+				},
+				{
+					"name": "64",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-64.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "65",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-65.webp",
+					"category": "angry"
+				},
+				{
+					"name": "66",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-66.webp",
+					"category": "shy"
+				},
+				{
+					"name": "67",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-67.webp",
+					"category": "pat"
+				},
+				{
+					"name": "68",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-68.webp",
+					"category": "happy"
+				},
+				{
+					"name": "69",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-69.webp",
+					"category": "peek"
+				},
+				{
+					"name": "70",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-70.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "71",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-71.webp",
+					"category": "smug"
+				},
+				{
+					"name": "72",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-72.webp",
+					"category": "tired"
+				},
+				{
+					"name": "73",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-73.webp",
+					"category": "sad"
+				},
+				{
+					"name": "74",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-74.webp",
+					"category": "confused"
+				},
+				{
+					"name": "75",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-75.webp",
+					"category": "peek"
+				},
+				{
+					"name": "76",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-76.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "77",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-77.webp",
+					"category": "love"
+				},
+				{
+					"name": "78",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-78.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "79",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-79.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "80",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-80.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "81",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-81.webp",
+					"category": "smug"
+				},
+				{
+					"name": "82",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-82.webp",
+					"category": "angry"
+				},
+				{
+					"name": "83",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-83.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "84",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-84.webp",
+					"category": "angry"
+				},
+				{
+					"name": "85",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-85.webp",
+					"category": "smug"
+				},
+				{
+					"name": "86",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-86.webp",
+					"category": "smug"
+				},
+				{
+					"name": "87",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-87.webp",
+					"category": "confused"
+				},
+				{
+					"name": "88",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-88.webp",
+					"category": "peek"
+				},
+				{
+					"name": "89",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-89.webp",
+					"category": "sad"
+				},
+				{
+					"name": "90",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-90.webp",
+					"category": "eat"
+				},
+				{
+					"name": "91",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-91.webp",
+					"category": "sad"
+				},
+				{
+					"name": "92",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-92.webp",
+					"category": "eat"
+				},
+				{
+					"name": "93",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-93.webp",
+					"category": "confused"
+				},
+				{
+					"name": "94",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-94.webp",
+					"category": "sad"
+				},
+				{
+					"name": "95",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-95.webp",
+					"category": "peek"
+				},
+				{
+					"name": "96",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-96.webp",
+					"category": "work"
+				},
+				{
+					"name": "97",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-97.webp",
+					"category": "tired"
+				},
+				{
+					"name": "98",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-98.webp",
+					"category": "peek"
+				},
+				{
+					"name": "99",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-99.webp",
+					"category": "angry"
+				},
+				{
+					"name": "100",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-100.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "101",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-101.webp",
+					"category": "refuse"
+				},
+				{
+					"name": "102",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-102.webp",
+					"category": "sad"
+				},
+				{
+					"name": "103",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-103.webp",
+					"category": "shy"
+				},
+				{
+					"name": "104",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-104.webp",
+					"category": "eat"
+				},
+				{
+					"name": "105",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-105.webp",
+					"category": "happy"
+				},
+				{
+					"name": "106",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-106.webp",
+					"category": "sad"
+				},
+				{
+					"name": "107",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-107.webp",
+					"category": "happy"
+				},
+				{
+					"name": "108",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-108.webp",
+					"category": "thinking"
+				},
+				{
+					"name": "109",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-109.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "110",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-110.webp",
+					"category": "work"
+				},
+				{
+					"name": "111",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-111.webp",
+					"category": "pat"
+				},
+				{
+					"name": "112",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-112.webp",
+					"category": "sad"
+				},
+				{
+					"name": "113",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-113.webp",
+					"category": "tired"
+				},
+				{
+					"name": "114",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-114.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "115",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-115.webp",
+					"category": "happy"
+				},
+				{
+					"name": "116",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-116.webp",
+					"category": "tired"
+				},
+				{
+					"name": "117",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-117.webp",
+					"category": "eat"
+				},
+				{
+					"name": "118",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-118.webp",
+					"category": "work"
+				},
+				{
+					"name": "119",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-119.webp",
+					"category": "angry"
+				},
+				{
+					"name": "120",
+					"value": "https://knowledge.you-find.me/img/sticker-daimaoext2-120.webp",
+					"category": "love"
+				}
+			]
+		},
+		{
+			"key": "nekobia",
+			"name": "Bia-chan Sticker",
+			"display": "sticker",
+			"items": [
+				{
+					"name": "01",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-01.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "02",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-02.webp",
+					"category": "morning"
+				},
+				{
+					"name": "03",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-03.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "04",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-04.webp",
+					"category": "work"
+				},
+				{
+					"name": "05",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-05.webp",
+					"category": "smug"
+				},
+				{
+					"name": "06",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-06.webp",
+					"category": "thanks"
+				},
+				{
+					"name": "07",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-07.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "08",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-08.webp",
+					"category": "sad"
+				},
+				{
+					"name": "09",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-09.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "10",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-10.webp",
+					"category": "smug"
+				},
+				{
+					"name": "11",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-11.webp",
+					"category": "tired"
+				},
+				{
+					"name": "12",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-12.webp",
+					"category": "tired"
+				},
+				{
+					"name": "13",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-13.webp",
+					"category": "cheer"
+				},
+				{
+					"name": "14",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-14.webp",
+					"category": "ok"
+				},
+				{
+					"name": "15",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-15.webp",
+					"category": "angry"
+				},
+				{
+					"name": "16",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-16.webp",
+					"category": "tired"
+				},
+				{
+					"name": "17",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-17.webp",
+					"category": "ok"
+				},
+				{
+					"name": "18",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-18.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "19",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-19.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "20",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-20.webp",
+					"category": "confused"
+				},
+				{
+					"name": "21",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-21.webp",
+					"category": "happy"
+				},
+				{
+					"name": "22",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-22.webp",
+					"category": "smug"
+				},
+				{
+					"name": "23",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-23.webp",
+					"category": "peek"
+				},
+				{
+					"name": "24",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-24.webp",
+					"category": "tired"
+				},
+				{
+					"name": "25",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-25.webp",
+					"category": "shy"
+				},
+				{
+					"name": "26",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-26.webp",
+					"category": "tired"
+				},
+				{
+					"name": "27",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-27.webp",
+					"category": "speechless"
+				},
+				{
+					"name": "28",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-28.webp",
+					"category": "cheer"
+				},
+				{
+					"name": "29",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-29.webp",
+					"category": "tired"
+				},
+				{
+					"name": "30",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-30.webp",
+					"category": "sad"
+				},
+				{
+					"name": "31",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-31.webp",
+					"category": "thanks"
+				},
+				{
+					"name": "32",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-32.webp",
+					"category": "nervous"
+				},
+				{
+					"name": "33",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-33.webp",
+					"category": "happy"
+				},
+				{
+					"name": "34",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-34.webp",
+					"category": "happy"
+				},
+				{
+					"name": "35",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-35.webp",
+					"category": "sleep"
+				},
+				{
+					"name": "36",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-36.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "37",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-37.webp",
+					"category": "smug"
+				},
+				{
+					"name": "38",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-38.webp",
+					"category": "eat"
+				},
+				{
+					"name": "39",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-39.webp",
+					"category": "eat"
+				},
+				{
+					"name": "40",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-40.webp",
+					"category": "confused"
+				},
+				{
+					"name": "41",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-41.webp",
+					"category": "surprised"
+				},
+				{
+					"name": "42",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-42.webp",
+					"category": "happy"
+				},
+				{
+					"name": "43",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-43.webp",
+					"category": "cheer"
+				},
+				{
+					"name": "44",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-44.webp",
+					"category": "happy"
+				},
+				{
+					"name": "45",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-45.webp",
+					"category": "tired"
+				},
+				{
+					"name": "46",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-46.webp",
+					"category": "shy"
+				},
+				{
+					"name": "47",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-47.webp",
+					"category": "cheer"
+				},
+				{
+					"name": "48",
+					"value": "https://knowledge.you-find.me/img/sticker-nekobia-48.webp",
+					"category": "peek"
+				}
+			]
+		}
+	]
+}

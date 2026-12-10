@@ -1,0 +1,268 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
+import { McpServer } from "@modelcontextprotocol/server";
+import * as v from "valibot";
+
+export interface Recorded {
+	path: string;
+	body: string;
+}
+
+export interface MockApis {
+	url: string;
+	calls: Recorded[];
+	tools: string[];
+	close(): Promise<void>;
+}
+
+export interface DevServer {
+	url: string;
+	stop(): Promise<void>;
+}
+
+export interface SignedRequest {
+	body: string;
+	headers: Record<string, string>;
+}
+
+export const RECALLED = "对方养了一只叫团子的猫";
+
+function nowledge(tools: string[]) {
+	const server = new McpServer({ name: "nowledge-e2e", version: "1.0.0" });
+	const tool = (name: string, text: string) =>
+		server.registerTool(name, { description: name }, () => {
+			tools.push(name);
+			return { content: [{ type: "text", text }] };
+		});
+	tool(
+		"memory_search",
+		JSON.stringify({
+			results: [{ memory_id: "m1", title: "猫", content: RECALLED, relevance_score: 0.9 }],
+		}),
+	);
+	for (const name of ["memory_add", "sync_thread", "thread_fetch_messages"]) tool(name, "ok");
+	return server;
+}
+
+export async function startMockApis(): Promise<MockApis> {
+	const calls: Recorded[] = [];
+	const tools: string[] = [];
+	const server: Server = createServer((req, res) => {
+		let raw = "";
+		req.on("data", (chunk: Buffer) => (raw += chunk.toString()));
+		req.on("end", async () => {
+			const { pathname } = new URL(`http://mock${req.url}`);
+			calls.push({ path: pathname, body: raw });
+			if (pathname.startsWith("/mcp")) {
+				const transport = new NodeStreamableHTTPServerTransport({
+					sessionIdGenerator: undefined,
+					enableJsonResponse: true,
+				});
+				await nowledge(tools).connect(transport);
+				await transport.handleRequest(req, res, raw ? JSON.parse(raw) : undefined);
+				return;
+			}
+			if (pathname.endsWith("/images/generations")) {
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ data: [{ b64_json: btoa("e2e-jpeg") }] }));
+				return;
+			}
+			if (pathname === "/api/entries/documents") {
+				res.setHeader("content-type", "application/json");
+				res.end(
+					JSON.stringify({
+						documents: [
+							{
+								meta: { id: "e1", occurred: "2026-12-09T13:05:00.000Z", tags: ["uni"] },
+								body: "交了中期报告，松一口气",
+							},
+						],
+						next: null,
+					}),
+				);
+				return;
+			}
+			if (pathname.endsWith("/chat/completions")) {
+				res.setHeader("content-type", "text/event-stream");
+				res.end(completion(raw));
+				return;
+			}
+			res.setHeader("content-type", "application/json");
+			res.end(JSON.stringify(reply(pathname)));
+		});
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = v.parse(v.object({ port: v.number() }), server.address());
+	return {
+		url: `http://127.0.0.1:${port}`,
+		calls,
+		tools,
+		close: () => new Promise((resolve) => server.close(() => resolve())),
+	};
+}
+
+function reply(path: string) {
+	if (path.endsWith("/getMe")) {
+		return {
+			ok: true,
+			result: { id: 1, is_bot: true, first_name: "e2e", username: "e2e_bot" },
+		};
+	}
+	if (path.endsWith("/sendMessage") || path.endsWith("/sendPhoto")) {
+		return { ok: true, result: { message_id: 1, date: 0, chat: { id: 0, type: "private" } } };
+	}
+	if (path.startsWith("/bot")) return { ok: true, result: true };
+	if (path.endsWith("/im/v1/messages") || path.endsWith("/reply"))
+		return { code: 0, msg: "ok", data: { message_id: "om-sent" } };
+	if (path.endsWith("/tenant_access_token/internal")) {
+		return { code: 0, msg: "ok", tenant_access_token: "t-e2e", expire: 7200 };
+	}
+	return { code: 0, msg: "ok", data: {} };
+}
+
+const Content = v.union([
+	v.string(),
+	v.pipe(
+		v.array(v.object({ text: v.string() })),
+		v.transform((parts) => parts.map((part) => part.text).join("")),
+	),
+	v.pipe(
+		v.null(),
+		v.transform(() => ""),
+	),
+]);
+
+export const Completion = v.pipe(
+	v.string(),
+	v.parseJson(),
+	v.object({ messages: v.array(v.object({ role: v.string(), content: Content })) }),
+);
+
+const call = (index: number, name: string, args: object) => ({
+	index,
+	id: `call_${Date.now()}_${index}`,
+	type: "function",
+	function: { name, arguments: JSON.stringify(args) },
+});
+
+/** Answers every user turn with a hug reaction and an echo of its last line, unstamped. */
+const echo = (content: string) =>
+	content.slice(content.lastIndexOf("\n") + 1).replace(/^\[[^\]]+\] /, "");
+
+type Delta = { tool_calls: ReturnType<typeof call>[] } | { content: string };
+
+/** What the mock model does next: answer a user turn, or follow up on a tool it called. */
+function next(last: { role: string; content: string } | undefined): Delta {
+	if (last && last.role === "tool") {
+		const drawn = /^picture (\d+) is ready/.exec(last.content);
+		if (drawn) return { tool_calls: [call(0, "show_picture", { picture: Number(drawn[1]) })] };
+		const read = /<untrusted_journal>\n- [^\n]+\n([^\n]+)/.exec(last.content);
+		if (read) return { tool_calls: [call(0, "send", { text: `看到你写了：${read[1]}` })] };
+		return { content: "" };
+	}
+	if (!last || last.role !== "user") return { content: "" };
+	const said = echo(last.content);
+	if (said.includes("画"))
+		return {
+			tool_calls: [
+				call(0, "draw", { what: "a cat", about: "一只猫", style: "doodle", shot: "close-up" }),
+			],
+		};
+	if (said.includes("最近")) return { tool_calls: [call(0, "their_journal", { days: 3 })] };
+	return {
+		tool_calls: [call(0, "react", { reaction: "hug" }), call(1, "send", { text: `收到：${said}` })],
+	};
+}
+
+function completion(raw: string): string {
+	const delta = next(v.parse(Completion, raw).messages.at(-1));
+	const chunks = [{ role: "assistant", ...delta }, {}].map((d, i) => ({
+		id: "chatcmpl-e2e",
+		object: "chat.completion.chunk",
+		created: 0,
+		model: "local",
+		choices: [
+			{
+				index: 0,
+				delta: d,
+				finish_reason: i === 0 ? null : "tool_calls" in delta ? "tool_calls" : "stop",
+			},
+		],
+	}));
+	return `${chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("")}data: [DONE]\n\n`;
+}
+
+export async function startDevServer(env: Record<string, string>): Promise<DevServer> {
+	const port = 5300 + Math.floor(Math.random() * 500);
+	const state = mkdtempSync(join(tmpdir(), "my-agent-e2e-"));
+	const child: ChildProcess = spawn(
+		"pnpm",
+		["exec", "vp", "dev", "--port", String(port), "--strictPort"],
+		{
+			cwd: resolve(import.meta.dirname, ".."),
+			env: {
+				...process.env,
+				...env,
+				VOID_PERSIST_TO: state,
+			},
+			stdio: "pipe",
+		},
+	);
+	async function stop() {
+		const exited = new Promise((resolve) => child.once("exit", resolve));
+		child.kill();
+		await exited;
+		rmSync(state, { recursive: true, force: true });
+	}
+	let log = "";
+	child.stdout?.on("data", (chunk: Buffer) => (log += chunk.toString()));
+	child.stderr?.on("data", (chunk: Buffer) => (log += chunk.toString()));
+	const url = `http://localhost:${port}`;
+	const deadline = Date.now() + 90_000;
+	while (Date.now() < deadline) {
+		if (child.exitCode !== null) throw new Error(`dev server exited:\n${log}`);
+		const ok = await fetch(`${url}/health`).then(
+			(r) => r.ok,
+			() => false,
+		);
+		if (ok) return { url, stop };
+		await new Promise((r) => setTimeout(r, 500));
+	}
+	await stop();
+	throw new Error(`dev server did not become ready:\n${log}`);
+}
+
+export async function waitFor(predicate: () => boolean, timeoutMs = 10_000): Promise<void> {
+	const deadline = Date.now() + timeoutMs;
+	while (!predicate()) {
+		if (Date.now() > deadline) throw new Error("timed out waiting for condition");
+		await new Promise((r) => setTimeout(r, 100));
+	}
+}
+
+export function feishuRequest(payload: object, encryptKey: string): SignedRequest {
+	const key = createHash("sha256").update(encryptKey).digest();
+	const iv = randomBytes(16);
+	const cipher = createCipheriv("aes-256-cbc", key, iv);
+	const encrypt = Buffer.concat([iv, cipher.update(JSON.stringify(payload)), cipher.final()]);
+	const body = JSON.stringify({ encrypt: encrypt.toString("base64") });
+	const timestamp = String(Math.floor(Date.now() / 1000));
+	const nonce = randomBytes(8).toString("hex");
+	const signature = createHash("sha256")
+		.update(timestamp + nonce + encryptKey + body)
+		.digest("hex");
+	return {
+		body,
+		headers: {
+			"content-type": "application/json",
+			"x-lark-request-timestamp": timestamp,
+			"x-lark-request-nonce": nonce,
+			"x-lark-signature": signature,
+		},
+	};
+}

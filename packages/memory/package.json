@@ -1,0 +1,19 @@
+{
+	"name": "@my-agent/memory",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/client": "2.5.0",
+		"@my-agent/core": "workspace:*",
+		"@my-agent/decide": "workspace:*",
+		"valibot": "1.6.0"
+	},
+	"devDependencies": {
+		"@modelcontextprotocol/node": "2.1.2",
+		"@modelcontextprotocol/server": "2.5.0"
+	}
+}

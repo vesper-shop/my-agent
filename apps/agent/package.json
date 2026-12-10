@@ -1,0 +1,53 @@
+{
+	"name": "@my-agent/app",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#channels": "./src/channels.ts",
+		"#companion/character.md?raw": "./src/companion/character.md?raw",
+		"#companion/follow.json": "./src/companion/follow.json",
+		"#companion/people.json": "./src/companion/people.json",
+		"#companion/social.json": "./src/companion/social.json",
+		"#companion/*": "./src/companion/*.ts",
+		"#ingress": "./src/ingress.ts",
+		"#durable/*": "./durable-objects/*.ts",
+		"#webhook": "./src/webhook.ts"
+	},
+	"scripts": {
+		"prepare": "void prepare",
+		"dev": "vp dev",
+		"build": "vp build",
+		"deploy": "void deploy --platform cloudflare"
+	},
+	"dependencies": {
+		"@earendil-works/chord": "1.8.0",
+		"@earendil-works/pi-ai": "1.8.0",
+		"@earendil-works/pi-durable": "1.8.0",
+		"@earendil-works/pi-schema": "1.8.0",
+		"@my-agent/channels": "workspace:*",
+		"@my-agent/conversation": "workspace:*",
+		"@my-agent/core": "workspace:*",
+		"@my-agent/decide": "workspace:*",
+		"@my-agent/draw": "workspace:*",
+		"@my-agent/events": "workspace:*",
+		"@my-agent/journal": "workspace:*",
+		"@my-agent/life": "workspace:*",
+		"@my-agent/memory": "workspace:*",
+		"@my-agent/persona": "workspace:*",
+		"@my-agent/plans": "workspace:*",
+		"@my-agent/rice": "workspace:*",
+		"@my-agent/social": "workspace:*",
+		"@my-agent/stickers": "workspace:*",
+		"@my-agent/triage": "workspace:*",
+		"@my-agent/world": "workspace:*",
+		"agents": "0.35.1",
+		"ofetch": "1.5.1",
+		"valibot": "1.6.0"
+	},
+	"devDependencies": {
+		"@modelcontextprotocol/node": "2.1.2",
+		"@modelcontextprotocol/server": "2.5.0",
+		"void": "1.14.0"
+	}
+}

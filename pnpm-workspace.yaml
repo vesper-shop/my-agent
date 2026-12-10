@@ -1,0 +1,15 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+allowBuilds:
+  core-js-pure: false
+  esbuild: true
+  protobufjs: false
+  sharp: true
+  workerd: true
+
+overrides:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+
+minimumReleaseAge: 1440

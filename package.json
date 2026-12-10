@@ -1,0 +1,24 @@
+{
+	"name": "my-agent",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"dev": "vp run --filter ./apps/agent dev",
+		"build": "vp run --filter ./apps/agent build",
+		"deploy": "vp run --filter ./apps/agent deploy",
+		"test": "vp test --project unit",
+		"coverage": "vp test --project unit --coverage",
+		"test:e2e": "vp test --project e2e",
+		"bench": "vp test --project bench",
+		"check": "vp run --filter ./apps/agent prepare && vp check",
+		"lint": "vp lint",
+		"format": "vp fmt"
+	},
+	"devDependencies": {
+		"@types/node": "26.6.11",
+		"@vitest/coverage-v8": "5.1.2",
+		"vite-plus": "1.10.0"
+	},
+	"packageManager": "pnpm@12.28.0"
+}

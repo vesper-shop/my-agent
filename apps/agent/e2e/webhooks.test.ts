@@ -1,0 +1,402 @@
+import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import * as v from "valibot";
+import {
+	Completion,
+	feishuRequest,
+	RECALLED,
+	startDevServer,
+	startMockApis,
+	waitFor,
+	type DevServer,
+	type MockApis,
+	type SignedRequest,
+} from "./harness";
+
+const TELEGRAM_SECRET = "e2e-secret";
+const FEISHU_TOKEN = "e2e-verification";
+const FEISHU_KEY = "e2e-encrypt-key";
+const run = 100;
+const CHANNEL = -1001;
+const GROUP = -1002;
+
+let mock: MockApis;
+let dev: DevServer;
+
+beforeAll(async () => {
+	mock = await startMockApis();
+	dev = await startDevServer({
+		OWNERS: JSON.stringify({
+			"telegram:42": "e2e",
+			[`telegram:${CHANNEL}`]: "e2e",
+			"feishu:ou_e2e": "e2e",
+		}),
+		TELEGRAM_BOT_TOKEN: "e2e-token",
+		TELEGRAM_WEBHOOK_SECRET: TELEGRAM_SECRET,
+		TELEGRAM_API_ROOT: mock.url,
+		FEISHU_APP_ID: "cli_e2e",
+		FEISHU_APP_SECRET: "e2e",
+		FEISHU_VERIFICATION_TOKEN: FEISHU_TOKEN,
+		FEISHU_ENCRYPT_KEY: FEISHU_KEY,
+		FEISHU_API_BASE: mock.url,
+		MODEL_API_BASE: `${mock.url}/v1`,
+		NMEM_API_URL: mock.url,
+		NMEM_API_KEY: "e2e",
+		NMEM_SPACE: "companion",
+		CF_AIG_TOKEN: "e2e",
+		REPLY_PACING: "false",
+		VESPER_TOKEN: "vsp_e2e",
+		VESPER_API_BASE: mock.url,
+	});
+});
+
+afterAll(async () => {
+	await dev?.stop();
+	await mock?.close();
+});
+
+const sent = (suffix: string) => mock.calls.filter((c) => c.path.endsWith(suffix));
+const bodies = (suffix: string) => sent(suffix).map((c) => JSON.parse(c.body));
+const lastPrompt = () => v.parse(Completion, sent("/chat/completions").at(-1)?.body).messages;
+
+function telegram(update: object) {
+	return fetch(`${dev.url}/webhooks/telegram`, {
+		method: "POST",
+		headers: {
+			"content-type": "application/json",
+			"x-telegram-bot-api-secret-token": TELEGRAM_SECRET,
+		},
+		body: JSON.stringify(update),
+	});
+}
+
+const now = () => Math.floor(Date.now() / 1000);
+const user = (id: number) => ({ id, is_bot: false, first_name: "u" });
+
+function telegramUpdate(updateId: number, fromId: number, text: string) {
+	return telegram({
+		update_id: updateId,
+		message: {
+			message_id: updateId,
+			date: now(),
+			text,
+			from: user(fromId),
+			chat: { id: fromId, type: "private", first_name: "u" },
+		},
+	});
+}
+
+describe("telegram webhook", () => {
+	it("owner command", async () => {
+		const prompts = sent("/chat/completions").length;
+		const before = sent("/sendMessage").length;
+		const response = await telegram({
+			update_id: run - 1,
+			message: {
+				message_id: run - 1,
+				date: now(),
+				text: "/status",
+				entities: [{ type: "bot_command", offset: 0, length: 7 }],
+				from: user(42),
+				chat: { id: 42, type: "private", first_name: "u" },
+			},
+		});
+		expect(response.status).toBe(200);
+		await waitFor(() => sent("/sendMessage").length > before);
+		const [reply] = bodies("/sendMessage").slice(before);
+		expect(reply).toMatchObject({ chat_id: "42" });
+		expect(reply.text).toContain("模型：");
+		expect(bodies("/setMyCommands").at(-1)).toMatchObject({ scope: { type: "chat", chat_id: 42 } });
+		expect(sent("/chat/completions")).toHaveLength(prompts);
+	});
+
+	it("wrong secret", async () => {
+		const response = await fetch(`${dev.url}/webhooks/telegram`, {
+			method: "POST",
+			headers: { "x-telegram-bot-api-secret-token": "wrong" },
+			body: "{}",
+		});
+		expect(response.status).toBe(401);
+	});
+
+	it("burst", async () => {
+		const before = sent("/sendMessage").length;
+		expect((await telegramUpdate(run, 42, "在吗")).status).toBe(200);
+		expect((await telegramUpdate(run, 42, "在吗")).status).toBe(200); // retry
+		expect((await telegramUpdate(run + 1, 42, "想你了")).status).toBe(200);
+		expect((await telegramUpdate(run + 2, 7, "hi")).status).toBe(200); // stranger
+
+		const prompted = (text: string) => sent("/chat/completions").some((c) => c.body.includes(text));
+		await waitFor(() => prompted("想你了") && sent("/sendMessage").length > before);
+		await new Promise((r) => setTimeout(r, 2_000));
+		const replies = bodies("/sendMessage").slice(before);
+		expect(replies.every((b) => b.chat_id === "42")).toBe(true);
+		const said = lastPrompt()
+			.filter((m) => m.role === "user")
+			.map((m) => m.content);
+		expect(said.filter((t) => t.includes("在吗"))).toHaveLength(1);
+		expect(said.filter((t) => t.includes("hi"))).toHaveLength(0);
+		expect(bodies("/setMessageReaction").at(-1)).toEqual({
+			chat_id: "42",
+			message_id: run + 1,
+			reaction: [{ type: "emoji", emoji: "🤗" }],
+		});
+	});
+
+	it("prompt", async () => {
+		expect(mock.tools).toContain("memory_search");
+		const [system] = lastPrompt();
+		expect(system).toMatchObject({ role: "system", content: expect.stringContaining("柒夜") });
+		expect(system).toMatchObject({ content: expect.stringContaining(RECALLED) });
+		const request = bodies("/chat/completions").at(-1);
+		expect(request).toMatchObject({
+			temperature: expect.any(Number),
+			max_tokens: expect.any(Number),
+		});
+		expect(request).toHaveProperty("thinking");
+		const offered = JSON.stringify(request);
+		for (const name of ["review_memories", "revise_memory", "retire_memory", "write_week"])
+			expect(offered).toContain(name);
+	});
+
+	it("answers a poke", async () => {
+		const before = sent("/sendMessage").length;
+		const reacted = await telegram({
+			update_id: run + 10,
+			message_reaction: {
+				chat: { id: 42, type: "private", first_name: "u" },
+				message_id: 1,
+				user: user(42),
+				date: now(),
+				old_reaction: [],
+				new_reaction: [{ type: "emoji", emoji: "❤" }],
+			},
+		});
+		expect(reacted.status).toBe(200);
+		await waitFor(() =>
+			bodies("/sendMessage")
+				.slice(before)
+				.some((b) => b.chat_id === "42" && b.text.includes("点了 ❤")),
+		);
+	});
+
+	it("draws", async () => {
+		const before = sent("/sendPhoto").length;
+		expect((await telegramUpdate(run + 50, 42, "画只猫给我")).status).toBe(200);
+		await waitFor(() => sent("/sendPhoto").length > before);
+		const photo = sent("/sendPhoto").at(-1);
+		expect(photo?.body).toContain("e2e-jpeg");
+		expect(photo?.body).toContain("filename=drawing.jpg");
+		const generated = sent("/images/generations").at(-1);
+		expect(generated?.body).toContain("a cat. An adorable doodle");
+	});
+
+	it("reads their journal", async () => {
+		const before = bodies("/sendMessage").length;
+		expect((await telegramUpdate(run + 60, 42, "猜猜我最近在忙什么")).status).toBe(200);
+		await waitFor(() =>
+			bodies("/sendMessage")
+				.slice(before)
+				.some((b) => b.chat_id === "42" && b.text === "看到你写了：交了中期报告，松一口气"),
+		);
+		expect(sent("/api/entries/documents")).toHaveLength(1);
+	});
+
+	it("sticker", async () => {
+		const sticker = await telegram({
+			update_id: run + 30,
+			message: {
+				message_id: run + 30,
+				date: now(),
+				from: user(42),
+				chat: { id: 42, type: "private", first_name: "u" },
+				reply_to_message: {
+					message_id: run + 1,
+					date: now(),
+					chat: { id: 42, type: "private", first_name: "u" },
+					text: "想你了",
+				},
+				sticker: {
+					file_id: "s",
+					file_unique_id: "s",
+					type: "regular",
+					width: 512,
+					height: 512,
+					is_animated: false,
+					is_video: false,
+					emoji: "😂",
+				},
+			},
+		});
+		expect(sticker.status).toBe(200);
+		await waitFor(() =>
+			sent("/chat/completions").some(
+				(c) => c.body.includes("发来一个表情包：😂") && c.body.includes("自己说的「想你了」"),
+			),
+		);
+	});
+
+	it("channel post", async () => {
+		const before = sent("/sendMessage").length;
+		const forwarded = await telegram({
+			update_id: run + 20,
+			message: {
+				message_id: 900,
+				date: now(),
+				text: "今天的晚霞",
+				is_automatic_forward: true,
+				sender_chat: { id: CHANNEL, type: "channel", title: "c" },
+				from: { id: 777000, is_bot: false, first_name: "Telegram" },
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+			},
+		});
+		expect(forwarded.status).toBe(200);
+		const replies = () =>
+			bodies("/sendMessage")
+				.slice(before)
+				.filter((b) => b.chat_id === String(GROUP));
+		await waitFor(() => replies().some((b) => b.text === "收到：今天的晚霞"));
+		for (const reply of replies())
+			expect(reply).toMatchObject({
+				chat_id: String(GROUP),
+				reply_parameters: { message_id: 900 },
+			});
+	});
+
+	it("comment under a post", async () => {
+		const before = sent("/sendMessage").length;
+		const commented = await telegram({
+			update_id: run + 21,
+			message: {
+				message_id: 901,
+				message_thread_id: 900,
+				date: now(),
+				text: "好看吗",
+				from: user(42),
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+				reply_to_message: {
+					message_id: 900,
+					date: now(),
+					text: "今天的晚霞",
+					is_automatic_forward: true,
+					sender_chat: { id: CHANNEL, type: "channel", title: "c" },
+					chat: { id: GROUP, type: "supergroup", title: "g" },
+				},
+			},
+		});
+		expect(commented.status).toBe(200);
+		const replies = () =>
+			bodies("/sendMessage")
+				.slice(before)
+				.filter((b) => b.chat_id === String(GROUP));
+		await waitFor(() => replies().length > 0);
+		expect(JSON.stringify(lastPrompt())).toContain("评论区里的留言");
+		expect(replies()).toHaveLength(1);
+	});
+
+	it("two chats", async () => {
+		const before = sent("/sendMessage").length;
+		expect((await telegramUpdate(run + 40, 42, "私聊这句")).status).toBe(200);
+		const forwarded = await telegram({
+			update_id: run + 41,
+			message: {
+				message_id: 950,
+				date: now(),
+				text: "群里这帖",
+				is_automatic_forward: true,
+				sender_chat: { id: CHANNEL, type: "channel", title: "c" },
+				from: { id: 777000, is_bot: false, first_name: "Telegram" },
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+			},
+		});
+		expect(forwarded.status).toBe(200);
+		const replies = () => bodies("/sendMessage").slice(before);
+		await waitFor(
+			() =>
+				replies().some((b) => b.text === "收到：私聊这句") &&
+				replies().some((b) => b.text === "收到：群里这帖"),
+		);
+		for (const reply of replies())
+			expect(reply.chat_id).toBe(reply.text === "收到：群里这帖" ? String(GROUP) : "42");
+	});
+});
+
+function message(eventId: string, text: string) {
+	return {
+		schema: "2.0",
+		header: {
+			event_id: eventId,
+			event_type: "im.message.receive_v1",
+			token: FEISHU_TOKEN,
+			create_time: String(Date.now()),
+		},
+		event: {
+			sender: { sender_id: { open_id: "ou_e2e" } },
+			message: {
+				message_id: `om-${eventId}`,
+				chat_id: "oc_e2e",
+				chat_type: "p2p",
+				message_type: "text",
+				content: JSON.stringify({ text }),
+			},
+		},
+	};
+}
+
+describe("feishu webhook", () => {
+	const post = (request: SignedRequest) =>
+		fetch(`${dev.url}/webhooks/feishu`, { method: "POST", ...request });
+
+	it("challenge", async () => {
+		const response = await post(
+			feishuRequest(
+				{ type: "url_verification", challenge: "c-1", token: FEISHU_TOKEN },
+				FEISHU_KEY,
+			),
+		);
+		expect(await response.json()).toEqual({ challenge: "c-1" });
+	});
+
+	it("forged signature", async () => {
+		const request = feishuRequest(message(`ev-forged-${run}`, "伪造"), FEISHU_KEY);
+		const response = await post({
+			...request,
+			headers: { ...request.headers, "x-lark-signature": "forged" },
+		});
+		expect(response.status).toBe(403);
+	});
+
+	it("direct message", async () => {
+		const before = sent("/im/v1/messages").length;
+		const response = await post(feishuRequest(message(`ev-${run}`, "晚安"), FEISHU_KEY));
+		expect(response.status).toBe(200);
+		await waitFor(() => sent("/im/v1/messages").length > before);
+		expect(bodies("/im/v1/messages").slice(before)).toMatchObject([
+			{ receive_id: "oc_e2e", content: JSON.stringify({ text: "收到：晚安" }) },
+		]);
+		expect(sent("/chat/completions").some((c) => /\[#\d+ [^\]]+\] 晚安/.test(c.body))).toBe(true);
+		expect(sent("/tenant_access_token/internal").length).toBeGreaterThan(0);
+		expect(bodies(`/im/v1/messages/om-ev-${run}/reactions`)).toEqual([
+			{ reaction_type: { emoji_type: "HUG" } },
+		]);
+	});
+});
+
+describe("routes", () => {
+	it("health", async () => {
+		const response = await fetch(`${dev.url}/health`);
+		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({ ok: true });
+	});
+
+	it("x login only for owners", async () => {
+		expect((await fetch(`${dev.url}/x/login`)).status).toBe(404);
+		expect((await fetch(`${dev.url}/x/login?principal=stranger`)).status).toBe(404);
+	});
+
+	it("x callback needs a code from an owner", async () => {
+		const missing = await fetch(`${dev.url}/x/callback?state=e2e.1`);
+		expect(missing.status).toBe(400);
+		expect(await missing.text()).toBe("X did not send a code");
+		expect((await fetch(`${dev.url}/x/callback?state=stranger.1&code=c`)).status).toBe(404);
+	});
+});

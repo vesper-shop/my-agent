@@ -1,0 +1,14 @@
+{
+	"name": "@my-agent/core",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./testing": "./src/testing.ts"
+	},
+	"dependencies": {
+		"@valibot/to-json-schema": "1.8.1",
+		"valibot": "1.6.0"
+	}
+}

@@ -1,0 +1,240 @@
+import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
+import { createModels } from "@earendil-works/pi-ai/models";
+import {
+	fauxAssistantMessage,
+	fauxProvider,
+	fauxToolCall,
+} from "@earendil-works/pi-ai/providers/faux";
+import { createRegistry, Harness, MemoryStorage } from "@earendil-works/pi-durable";
+import type { Reaction } from "@my-agent/channels";
+import { createEvents } from "@my-agent/events";
+import { createPersona } from "@my-agent/persona";
+import { tool, type Module } from "@my-agent/core";
+import { nodeSql } from "@my-agent/core/testing";
+import * as v from "valibot";
+import { describe, expect, it } from "vite-plus/test";
+import character from "#companion/character.md?raw";
+import {
+	gesturesExtension,
+	moduleExtension,
+	personaExtension,
+	stateExtension,
+} from "#companion/pi";
+
+const context = BACKGROUND_CONTEXT;
+
+function memory(noted: string[]): Module {
+	return {
+		name: "memory",
+		tools: [
+			tool("add_memory", "note", v.object({ content: v.string() }), async ({ content }) => {
+				noted.push(content);
+				return "saved";
+			}),
+		],
+		prompt: async () => "## 你给自己记的事\n- 明天问面试",
+	};
+}
+
+describe("pi extensions", () => {
+	it("turn", async () => {
+		const faux = fauxProvider();
+		const models = createModels();
+		models.setProvider(faux.provider);
+		const said: [string, number | null][] = [];
+		const reactions: Reaction[] = [];
+		let unsent = 0;
+		const noted: string[] = [];
+		const prompts: string[] = [];
+		const persona = createPersona({
+			character,
+			theirs: null,
+			store: { load: async () => null, save: async () => {} },
+			decide: null,
+			say: async (m) => void said.push([m.text, m.quote]),
+			room: () => "chat",
+			clock: Date.now,
+			random: () => 0.5,
+		});
+		const registry = createRegistry();
+		registry.install(personaExtension(persona, { replying: () => true, settle: () => {} }));
+		registry.install(moduleExtension(memory(noted)));
+		registry.install(
+			gesturesExtension({
+				react: async (r) => void reactions.push(r),
+				unsend: async () => `unsent ${++unsent}`,
+			}),
+		);
+		registry.install(stateExtension(persona));
+		faux.setResponses([
+			(transcript) => {
+				prompts.push(JSON.stringify(transcript.messages));
+				return fauxAssistantMessage(
+					[
+						fauxToolCall("react", { reaction: "hug" }),
+						fauxToolCall("add_memory", { content: "对方在等面试结果" }),
+						fauxToolCall("send", { text: "在呢。", quote: 3 }),
+						fauxToolCall("unsend", {}),
+					],
+					{ stopReason: "toolUse" },
+				);
+			},
+			fauxAssistantMessage(""),
+		]);
+		const harness = await Harness.open(
+			new MemoryStorage(),
+			{ models, registry, settings: { toolExecution: "sequential" } },
+			context,
+		);
+		const model = faux.getModel();
+		const root = await harness.root(context, {
+			agent: { model: { provider: model.provider, modelId: model.id } },
+		});
+		const submission = await root.submit({ type: "input", content: "在吗" }, context);
+		expect(await submission.wait(context)).toMatchObject({ status: "done" });
+		await harness.close(context);
+
+		expect(reactions).toEqual(["hug"]);
+		expect(noted).toEqual(["对方在等面试结果"]);
+		expect(said).toEqual([["在呢", 3]]);
+		expect(unsent).toBe(1);
+		const [prompt = ""] = prompts;
+		expect(prompt).toContain("柒夜");
+		expect(prompt).toContain("明天问面试");
+		expect(prompt).not.toContain("表情包");
+		expect(prompt).toContain("## 对方");
+		expect(prompt.indexOf("## 对方")).toBeGreaterThan(prompt.indexOf("明天问面试"));
+	});
+
+	it.each([
+		[true, ["你好。这么晚还没睡？"]],
+		[false, []],
+	])("unsent text when she should speak %s", async (speak, expected) => {
+		const faux = fauxProvider();
+		const models = createModels();
+		models.setProvider(faux.provider);
+		const said: string[] = [];
+		const persona = createPersona({
+			character,
+			theirs: null,
+			store: { load: async () => null, save: async () => {} },
+			decide: null,
+			say: async (m) => void said.push(m.text),
+			room: () => "chat",
+			clock: Date.now,
+			random: () => 0.5,
+		});
+		const registry = createRegistry();
+		const events = createEvents({
+			sql: nodeSql(),
+			timezone: "Asia/Shanghai",
+			theirs: "Asia/Shanghai",
+		});
+		events.push({
+			chat: null,
+			id: "e:1",
+			text: "你好",
+			at: Date.now(),
+			ref: null,
+			user: false,
+			quiet: !speak,
+		});
+		events.done(["e:1"]);
+		registry.install(personaExtension(persona, events));
+		faux.setResponses([fauxAssistantMessage("你好。这么晚还没睡？")]);
+		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
+		const model = faux.getModel();
+		const root = await harness.root(context, {
+			agent: { model: { provider: model.provider, modelId: model.id } },
+		});
+		const submission = await root.submit({ type: "input", content: "你好" }, context);
+		expect(await submission.wait(context)).toMatchObject({ status: "done" });
+		await harness.close(context);
+		expect(said).toEqual(expected);
+		expect(events.replying()).toBe(false);
+	});
+
+	it("refused text continues the run", async () => {
+		const faux = fauxProvider();
+		const models = createModels();
+		models.setProvider(faux.provider);
+		const said: string[] = [];
+		const persona = createPersona({
+			character,
+			theirs: null,
+			store: { load: async () => null, save: async () => {} },
+			decide: null,
+			say: async (m) => void said.push(m.text),
+			room: () => "chat",
+			clock: Date.now,
+			random: () => 0.5,
+		});
+		const registry = createRegistry();
+		const events = createEvents({
+			sql: nodeSql(),
+			timezone: "Asia/Shanghai",
+			theirs: "Asia/Shanghai",
+		});
+		events.push({
+			chat: null,
+			id: "e:1",
+			text: "你好",
+			at: Date.now(),
+			ref: 1,
+			user: true,
+			quiet: false,
+		});
+		events.done(["e:1"]);
+		registry.install(personaExtension(persona, events));
+		const told: string[] = [];
+		faux.setResponses([
+			fauxAssistantMessage("好".repeat(200)),
+			(transcript) => {
+				told.push(JSON.stringify(transcript.messages.at(-1)));
+				return fauxAssistantMessage([fauxToolCall("send", { text: "在呢" })], {
+					stopReason: "toolUse",
+				});
+			},
+			fauxAssistantMessage(""),
+		]);
+		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
+		const model = faux.getModel();
+		const root = await harness.root(context, {
+			agent: { model: { provider: model.provider, modelId: model.id } },
+		});
+		const submission = await root.submit({ type: "input", content: "你好" }, context);
+		expect(await submission.wait(context)).toMatchObject({ status: "done" });
+		await harness.close(context);
+		expect(told[0]).toContain("not sent");
+		expect(said).toEqual(["在呢"]);
+		expect(events.replying()).toBe(false);
+	});
+
+	it("turn cap", async () => {
+		const faux = fauxProvider();
+		const models = createModels();
+		models.setProvider(faux.provider);
+		const noted: string[] = [];
+		const registry = createRegistry();
+		registry.install(moduleExtension(memory(noted)));
+		const loop = () =>
+			fauxAssistantMessage([fauxToolCall("add_memory", { content: "again" })], {
+				stopReason: "toolUse",
+			});
+		faux.setResponses(Array.from({ length: 10 }, () => loop));
+		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
+		const model = faux.getModel();
+		const root = await harness.root(context, {
+			agent: { model: { provider: model.provider, modelId: model.id } },
+		});
+		await root.configure({ maxTurns: 3 }, context);
+		expect((await root.agent(context)).maxTurns).toBe(3);
+		const submission = await root.submit({ type: "input", content: "在吗" }, context);
+		expect(await submission.wait(context)).toMatchObject({
+			status: "unanswered",
+			reason: "turn_limit",
+		});
+		await harness.close(context);
+		expect(noted).toHaveLength(3);
+	});
+});

@@ -1,0 +1,16 @@
+{
+	"name": "@my-agent/triage",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@my-agent/core": "workspace:*",
+		"@my-agent/decide": "workspace:*",
+		"@my-agent/events": "workspace:*",
+		"@my-agent/world": "workspace:*",
+		"valibot": "1.6.0"
+	}
+}

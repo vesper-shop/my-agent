@@ -1,0 +1,19 @@
+import { defineConfig } from "void/config";
+
+export default defineConfig({
+	target: "cloudflare",
+	cloudflare: {
+		name: "my-agent",
+		compatibility_date: "2026-11-30",
+		compatibility_flags: ["nodejs_compat"],
+		upload_source_maps: true,
+		workers_dev: false,
+		preview_urls: false,
+		routes: [{ pattern: "agent.you-find.me", custom_domain: true }],
+		analytics: { binding: "ANALYTICS_SQL", remote: true },
+		observability: {
+			logs: { enabled: true, invocation_logs: true },
+			traces: { enabled: true },
+		},
+	},
+});

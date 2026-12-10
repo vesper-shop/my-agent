@@ -1,0 +1,13 @@
+{
+	"name": "@my-agent/stickers",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@my-agent/decide": "workspace:*",
+		"valibot": "1.6.0"
+	}
+}
