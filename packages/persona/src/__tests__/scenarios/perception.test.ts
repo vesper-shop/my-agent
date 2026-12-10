@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { fromAnswers, parsePerception } from "../../sense";
 import type { SimEvent } from "../../simulate";
-import { jev, type Reading } from "../jev";
+import { jev, type Reading } from "../../testing";
 import { at, run, xiaoman } from "./kit";
 
 const heard = (time: number, text: string, reading: Reading): SimEvent[] => [

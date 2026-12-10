@@ -11,7 +11,7 @@ import {
 	type Need,
 } from "../sense";
 import { character, shanghai, SOURCE } from "./fixture";
-import { jev, type Reading } from "./jev";
+import { jev, type Reading } from "../testing";
 
 describe("decision protocol", () => {
 	const valid = jev({ emotion: { sadness: 0.8, love: 0.2 }, intensity: 3 });

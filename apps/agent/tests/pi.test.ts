@@ -12,14 +12,17 @@ import { createPersona } from "@my-agent/persona";
 import { tool, type Module } from "@my-agent/core";
 import { nodeSql } from "@my-agent/core/testing";
 import * as v from "valibot";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import character from "#companion/character.md?raw";
+import { openAiCompatible } from "#companion/models";
 import {
+	failuresExtension,
 	gesturesExtension,
 	moduleExtension,
 	personaExtension,
 	stateExtension,
 } from "#companion/pi";
+import { chunk, serve } from "./serve";
 
 const context = BACKGROUND_CONTEXT;
 
@@ -236,5 +239,62 @@ describe("pi extensions", () => {
 		});
 		await harness.close(context);
 		expect(noted).toHaveLength(3);
+	});
+
+	it("shapes provider requests by the persona policy and logs failed ones", async () => {
+		let fail = false;
+		const { seen, base, close } = await serve(() =>
+			fail
+				? { status: 400, body: JSON.stringify({ error: { message: "too long" } }) }
+				: {
+						status: 200,
+						body: `${chunk({ role: "assistant", reasoning_content: "想想" }, null)}${chunk({ content: "嗯" }, "stop")}data: [DONE]\n\n`,
+					},
+		);
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		const settled: boolean[] = [];
+		const persona = createPersona({
+			character,
+			theirs: null,
+			store: { load: async () => null, save: async () => {} },
+			decide: null,
+			say: async () => {},
+			room: () => "chat",
+			clock: Date.now,
+			random: () => 0.5,
+		});
+		const registry = createRegistry();
+		registry.install(
+			personaExtension(persona, { replying: () => false, settle: () => void settled.push(true) }),
+		);
+		registry.install(failuresExtension);
+		registry.install(moduleExtension({ name: "bare", tools: [], prompt: null }));
+		const { models, model } = openAiCompatible(`${base}/v1`);
+		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
+		const root = await harness.root(context, {
+			agent: { model: { provider: model.provider, modelId: model.id } },
+		});
+		try {
+			const first = await root.submit({ type: "input", content: "在吗" }, context);
+			expect(await first.wait(context)).toMatchObject({ status: "done" });
+			fail = true;
+			const second = await root.submit({ type: "input", content: "在吗" }, context);
+			expect(await second.wait(context)).toMatchObject({ reason: "model_error" });
+		} finally {
+			await harness.close(context);
+			close();
+		}
+		const { policy } = await persona.turn();
+		expect(JSON.parse(seen[0]?.body ?? "{}")).toMatchObject({
+			temperature: policy.temperature,
+			max_tokens: policy.maxOutputTokens,
+		});
+		expect(settled.length).toBeGreaterThan(0);
+		expect(errors).toHaveBeenCalledWith(
+			"Model request failed",
+			"local",
+			expect.stringContaining("too long"),
+		);
+		errors.mockRestore();
 	});
 });

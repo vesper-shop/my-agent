@@ -1,11 +1,21 @@
 import type { AssistantMessage, ImageContent } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
-import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai/providers/faux";
-/// <reference types="node" />
-import { createServer } from "node:http";
-import * as v from "valibot";
+import {
+	fauxAssistantMessage,
+	fauxProvider,
+	fauxText,
+	fauxThinking,
+} from "@earendil-works/pi-ai/providers/faux";
 import { describe as suite, expect, it } from "vite-plus/test";
-import { describe, openAiCompatible, workersPaint, type ModelSetup } from "#companion/models";
+import {
+	describe,
+	gateway,
+	localPaint,
+	openAiCompatible,
+	workersPaint,
+	type ModelSetup,
+} from "#companion/models";
+import { caption, serve } from "./serve";
 
 function setup(answer: AssistantMessage): ModelSetup {
 	const faux = fauxProvider();
@@ -25,6 +35,11 @@ suite("describe", () => {
 		);
 	});
 
+	it("keeps only text from the answer", async () => {
+		const answer = fauxAssistantMessage([fauxThinking("看看"), fauxText(" 窗台 ")]);
+		expect(await describe(setup(answer), image)).toBe("窗台");
+	});
+
 	it("failure", async () => {
 		const failed = fauxAssistantMessage("", { stopReason: "error", errorMessage: "too large" });
 		await expect(describe(setup(failed), image)).rejects.toThrow("too large");
@@ -33,31 +48,61 @@ suite("describe", () => {
 
 suite("openAiCompatible", () => {
 	it("streams a caption from the endpoint", async () => {
-		const seen: string[] = [];
-		const server = createServer((req, res) => {
-			let raw = "";
-			req.on("data", (chunk: Buffer) => (raw += chunk.toString()));
-			req.on("end", () => {
-				seen.push(`${req.url} ${req.headers.authorization}`, raw);
-				const chunk = (delta: object, finish: string | null) =>
-					`data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: "local", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
-				res.setHeader("content-type", "text/event-stream");
-				res.end(
-					`${chunk({ role: "assistant", content: "一张" }, null)}${chunk({ content: "猫图" }, "stop")}data: [DONE]\n\n`,
-				);
-			});
-		});
-		await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-		const { port } = v.parse(v.object({ port: v.number() }), server.address());
+		const { seen, base, close } = await serve(caption);
 		try {
-			expect(await describe(openAiCompatible(`http://127.0.0.1:${port}/v1`), image)).toBe(
-				"一张猫图",
-			);
+			expect(await describe(openAiCompatible(`${base}/v1`), image)).toBe("一张猫图");
 		} finally {
-			server.close();
+			close();
 		}
-		expect(seen[0]).toBe("/v1/chat/completions Bearer none");
-		expect(JSON.parse(seen[1] ?? "{}")).toMatchObject({ model: "local", stream: true });
+		expect(seen.map((s) => [s.path, s.authorization])).toEqual([
+			["/v1/chat/completions", "Bearer none"],
+		]);
+		expect(seen.map((s) => JSON.parse(s.body))).toEqual([
+			expect.objectContaining({ model: "local", stream: true }),
+		]);
+	});
+});
+
+suite("gateway", () => {
+	it("routes through the AI Gateway compat endpoint with its token", async () => {
+		const { seen, base, close } = await serve(caption);
+		const asked: string[] = [];
+		const url = async (provider: string) => {
+			asked.push(provider);
+			return `${base}/${provider}`;
+		};
+		try {
+			expect(await describe(gateway({ url, token: "aig" }, "look"), image)).toBe("一张猫图");
+		} finally {
+			close();
+		}
+		expect(asked).toEqual(["compat"]);
+		expect(seen.map((s) => [s.path, s.authorization])).toEqual([
+			["/compat/chat/completions", "Bearer aig"],
+		]);
+		expect(seen.map((s) => JSON.parse(s.body))).toEqual([
+			expect.objectContaining({ model: "dynamic/look" }),
+		]);
+	});
+});
+
+suite("localPaint", () => {
+	it("decodes the generated image", async () => {
+		const { seen, base, close } = await serve(() => ({
+			status: 200,
+			body: JSON.stringify({ data: [{ b64_json: btoa("png-bytes") }] }),
+		}));
+		try {
+			const painted = await localPaint(`${base}/v1`)("a cat");
+			expect(painted.type).toBe("image/jpeg");
+			expect(await painted.text()).toBe("png-bytes");
+		} finally {
+			close();
+		}
+		expect(seen.map((s) => [s.path, s.authorization])).toEqual([["/v1/images/generations", ""]]);
+		expect(seen.map((s) => JSON.parse(s.body))).toEqual([
+			{ model: "local", prompt: "a cat", response_format: "b64_json" },
+		]);
 	});
 });
 

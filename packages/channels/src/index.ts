@@ -1,5 +1,5 @@
-export { createFeishu } from "./feishu";
-export { createTelegram } from "./telegram";
+export { createFeishu, type FeishuConfig } from "./feishu";
+export { createTelegram, type TelegramConfig } from "./telegram";
 export { COMMANDS, InboundMessage, REACTIONS } from "./types";
 export type {
 	Attachment,

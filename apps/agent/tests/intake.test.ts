@@ -2,23 +2,25 @@ import type { Channel, InboundMessage, InboundText } from "@my-agent/channels";
 import { createConversation } from "@my-agent/conversation";
 import { nodeSql } from "@my-agent/core/testing";
 import { createEvents } from "@my-agent/events";
+import type { Decide } from "@my-agent/decide";
 import { createPersona } from "@my-agent/persona";
+import { jev } from "@my-agent/persona/testing";
 import { describe, expect, it } from "vite-plus/test";
 import character from "#companion/character.md?raw";
 import { createIntake, type Heard } from "#companion/intake";
 
-const channel: Channel = {
-	send: async () => "1",
-	publish: async () => ({ id: "1", refused: null }),
-	sticker: async () => {},
-	photo: async () => "2",
-	typing: async () => {},
-	react: async () => {},
-	unsend: async () => {},
-	image: async () => new Blob(),
-};
-
-function setup() {
+function setup(decide: Decide | null = null) {
+	const reacted: string[] = [];
+	const channel: Channel = {
+		send: async () => "1",
+		publish: async () => ({ id: "1", refused: null }),
+		sticker: async () => {},
+		photo: async () => "2",
+		typing: async () => {},
+		react: async (_chat, messageId, reaction) => void reacted.push(`${messageId}:${reaction}`),
+		unsend: async () => {},
+		image: async () => new Blob(),
+	};
 	const sql = nodeSql();
 	const conversation = createConversation({
 		sql,
@@ -32,7 +34,7 @@ function setup() {
 		character,
 		theirs: null,
 		store: { load: async () => null, save: async () => {} },
-		decide: null,
+		decide,
 		say: async () => {},
 		room: () => "chat",
 		clock: Date.now,
@@ -40,20 +42,28 @@ function setup() {
 	});
 	const heard: Heard[] = [];
 	const woke: number[] = [];
+	const looked: string[] = [];
+	const linked: string[] = [];
 	const intake = createIntake({
 		conversation,
 		events,
 		persona,
 		recent: () => [],
-		look: async () => "",
-		links: async () => [],
+		look: async (_name, ref) => {
+			looked.push(ref);
+			return "一张晚霞";
+		},
+		links: async (text) => {
+			linked.push(text);
+			return [];
+		},
 		delay: () => 3000,
 		wake: async (delay) => void woke.push(delay),
 		tick: async () => {},
 		mine: (origin) => origin === "31",
 		perceive: async (_id, h) => void heard.push(h),
 	});
-	return { intake, events, heard, woke };
+	return { intake, events, heard, woke, looked, linked, reacted };
 }
 
 const base: Pick<InboundMessage, "channel" | "senderId" | "sentAt"> = {
@@ -119,6 +129,32 @@ describe("intake", () => {
 	it("no senses", async () => {
 		const { intake, woke } = setup();
 		await intake.perceive({ text: "在吗", addressed: true, at: null });
+		expect(woke).toEqual([3000]);
+	});
+
+	it("looks at images and links when senses are on", async () => {
+		const { intake, looked, linked, events } = setup();
+		await intake.read({ ...dm("1", "5"), attachment: { kind: "image", ref: "photo-1" } }, true);
+		await intake.read({ ...dm("2", "6"), attachment: { kind: "sticker", emoji: null } }, true);
+		expect(looked).toEqual(["photo-1"]);
+		expect(linked).toEqual(["在吗", "在吗"]);
+		expect(events.queued(null)).toMatchObject({ chat: "telegram:42" });
+	});
+
+	it("wakes at once for risk and answers gestures", async () => {
+		const { intake, woke, reacted } = setup(async () =>
+			jev({ emotion: { sadness: 1 }, intensity: 4, risk: 1, gesture: { heart: 1 } }),
+		);
+		const at = { chat: "telegram:42", messageId: "5" };
+		await intake.read(dm("1", "5"), false);
+		await intake.perceive({ text: "不想活了", addressed: true, at });
+		expect(woke).toEqual([0]);
+		expect(reacted).toEqual(["5:heart"]);
+	});
+
+	it("waits out a missed perception", async () => {
+		const { intake, woke } = setup();
+		await intake.missed();
 		expect(woke).toEqual([3000]);
 	});
 });

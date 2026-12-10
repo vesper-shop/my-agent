@@ -99,6 +99,14 @@ describe("world", () => {
 		);
 	});
 
+	it("exchange within one currency and to euro", async () => {
+		expect(await exchange.execute({ from: "GBP", to: "GBP", amount: 5 })).toBe("5 GBP");
+		serve({ "/service/data/EXR/D.CNY.EUR.SP00.A": csv.split("\n").slice(0, 3).join("\n") });
+		expect(await exchange.execute({ from: "CNY", to: "EUR", amount: 76 })).toBe(
+			"76 CNY ≈ 10.00 EUR（2026-12-07 欧洲央行参考价，较前一日 -5.26%）",
+		);
+	});
+
 	it("missing rate", async () => {
 		serve({ "/service/data/EXR/D.GBP+CNY.EUR.SP00.A": csv.split("\n").slice(0, 3).join("\n") });
 		await expect(exchange.execute({ from: "GBP", to: "CNY", amount: 1 })).rejects.toThrow();

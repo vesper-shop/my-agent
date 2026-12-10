@@ -136,6 +136,7 @@ describe("life", () => {
 		expect(await tool("put_down").execute({ id: 1 })).toBe("put down");
 		await expect(tool("put_down").execute({ id: 1 })).rejects.toThrow("Nothing going");
 		expect(life.prompt()).not.toContain("打游戏");
+		expect(life.plan(null)).toContain("#1 打游戏（2026-12-01 起，2026-12-01 收尾）");
 		expect(await tool("take_up").execute({ what: "学吉他" })).toBe("taken up");
 	});
 });

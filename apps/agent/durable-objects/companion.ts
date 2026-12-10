@@ -5,7 +5,12 @@ import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { PiHarness, ROOT_SESSION } from "agents/harness/pi";
 import { webFetchTool } from "agents/webfetch/pi";
 import { webSearchTool } from "agents/websearch/pi";
-import { Lifecycle, type LifecycleJobContext, type LifecycleJobOutcome } from "agents/lifecycle";
+import {
+	Lifecycle,
+	LifecycleCapability,
+	type LifecycleJobContext,
+	type LifecycleJobOutcome,
+} from "agents/lifecycle";
 import { defineDurableObject } from "void/durable";
 import type { CloudBindings } from "void/handler";
 import { env } from "void/env";
@@ -45,6 +50,7 @@ import {
 	openAiCompatible,
 	PAINTER,
 	workersPaint,
+	type Gateway,
 } from "#companion/models";
 import {
 	failuresExtension,
@@ -56,13 +62,14 @@ import {
 import { createIntake, Heard } from "#companion/intake";
 import { createRhythm } from "#companion/rhythm";
 import {
-	Appetite,
-	Paper,
-	Reminisce,
-	Share,
-	Timeline,
+	appetite,
+	paper,
+	reminisce,
+	share,
+	timeline,
 	type Arrive,
-	type Source,
+	type Feed,
+	type Memo,
 } from "#companion/sources";
 
 const TURN_DELAY_MS = 1500;
@@ -73,15 +80,55 @@ const MAX_TURNS = 24;
 const MAX_LINKS = 2;
 
 const Weigh = v.object({ said: v.string() });
+const Text = v.nullish(v.string(), null);
+const Count = v.nullish(v.number(), null);
+const Flag = v.nullish(v.boolean(), null);
+
+class Source extends LifecycleCapability {
+	private readonly feed: Feed;
+
+	constructor(feed: Feed) {
+		if (feed.name === null) super(feed.kind);
+		else super(feed.kind, feed.name);
+		this.feed = feed;
+	}
+
+	async tick(now: number) {
+		const { jobs } = this.lifecycle;
+		if (jobs.get("read") || !(await this.feed.due(now, this.memo()))) return;
+		await jobs.push({ id: "read", fn: "read", time: now });
+	}
+
+	onJob() {
+		return this.feed.read(this.memo());
+	}
+
+	onJobError({ job }: LifecycleJobContext, error: unknown) {
+		console.error(`${this.capabilityId} ${job.fn} failed`, error);
+	}
+
+	private memo(): Memo {
+		const { storage } = this.lifecycle;
+		const key = (name: string) => `${this.capabilityId}:${name}`;
+		return {
+			text: async (name) => v.parse(Text, await storage.get(key(name))),
+			number: async (name) => v.parse(Count, await storage.get(key(name))),
+			flag: async (name) => v.parse(Flag, await storage.get(key(name))),
+			put: (name, value) => storage.put(key(name), value),
+		};
+	}
+}
 
 class CompanionObject extends DurableObject<CloudBindings> {
 	private readonly sql = this.ctx.storage.sql;
+	private readonly aig: Gateway = {
+		url: (provider) => this.env.AI.gateway("default").getUrl(provider),
+		token: env.CF_AIG_TOKEN,
+	};
 	private readonly setup = env.MODEL_API_BASE
 		? openAiCompatible(env.MODEL_API_BASE)
-		: gateway(this.env.AI, env.CF_AIG_TOKEN, "companion");
-	private readonly eyes = env.MODEL_API_BASE
-		? this.setup
-		: gateway(this.env.AI, env.CF_AIG_TOKEN, "look");
+		: gateway(this.aig, "companion");
+	private readonly eyes = env.MODEL_API_BASE ? this.setup : gateway(this.aig, "look");
 	private readonly decide = env.MODEL_API_BASE
 		? null
 		: jev((model, inputs, options) => this.env.AI.run(model, inputs, options), "default");
@@ -227,20 +274,20 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		random: Math.random,
 		clock: Date.now,
 	});
-	private readonly sources: Source[] = [
-		new Reminisce({
+	private readonly sources = [
+		reminisce({
 			reminisce: () => this.memory.reminisce(),
 			awake: () => this.persona.awake(),
 			arrive: this.arrive,
 			timezone: this.timezone,
 		}),
-		new Share({
+		share({
 			open: () => this.social.open(),
 			awake: () => this.persona.awake(),
 			arrive: this.arrive,
 			timezone: this.timezone,
 		}),
-		new Paper({
+		paper({
 			daily,
 			curious: () => this.persona.browse(),
 			pick: (stories) => this.triage.news(stories, this.recent()),
@@ -249,7 +296,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		}),
 		...(this.handles.length
 			? [
-					new Timeline({
+					timeline({
 						x: this.x,
 						handles: this.handles,
 						curious: () => this.persona.browse(),
@@ -261,16 +308,13 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		...(env.MODEL_API_BASE
 			? []
 			: createRice({
-					gateway: {
-						url: (provider) => this.env.AI.gateway("default").getUrl(provider),
-						token: env.CF_AIG_TOKEN,
-					},
+					gateway: this.aig,
 					analytics: this.env.ANALYTICS_SQL,
 					clock: Date.now,
 					timezone: this.timezone,
 				})
-		).map((meter) => new Appetite(meter, this.arrive)),
-	];
+		).map((meter) => appetite(meter, this.arrive)),
+	].map((feed) => new Source(feed));
 	private readonly registry = createRegistry();
 	readonly harness = new PiHarness({
 		harness: ({ storage, context, instrument }) => {

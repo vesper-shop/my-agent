@@ -1,0 +1,35 @@
+/// <reference types="node" />
+import { createServer } from "node:http";
+import * as v from "valibot";
+
+export interface Answer {
+	status: number;
+	body: string;
+}
+
+export async function serve(answer: () => Answer) {
+	const seen: { path: string; authorization: string; body: string }[] = [];
+	const server = createServer((req, res) => {
+		let raw = "";
+		req.on("data", (chunk: Buffer) => (raw += chunk.toString()));
+		req.on("end", () => {
+			const { authorization = "" } = req.headers;
+			seen.push({ path: `${req.url}`, authorization, body: raw });
+			const streaming = raw.includes('"stream":true');
+			const { status, body } = answer();
+			res.statusCode = status;
+			res.setHeader("content-type", streaming ? "text/event-stream" : "application/json");
+			res.end(body);
+		});
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const { port } = v.parse(v.object({ port: v.number() }), server.address());
+	return { seen, base: `http://127.0.0.1:${port}`, close: () => server.close() };
+}
+
+export const chunk = (delta: object, finish: string | null) =>
+	`data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: "local", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
+export const caption = (): Answer => ({
+	status: 200,
+	body: `${chunk({ role: "assistant", content: "一张" }, null)}${chunk({ content: "猫图" }, "stop")}data: [DONE]\n\n`,
+});

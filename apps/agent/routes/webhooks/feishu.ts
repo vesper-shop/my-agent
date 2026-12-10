@@ -1,3 +1,6 @@
+import { defineHandler } from "void";
 import { webhook } from "#webhook";
 
-export const POST = webhook("feishu");
+const receive = webhook("feishu");
+
+export const POST = defineHandler((c) => receive(c.req.raw));

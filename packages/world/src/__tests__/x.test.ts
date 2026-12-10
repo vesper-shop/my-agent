@@ -123,9 +123,28 @@ describe("x", () => {
 		expect(text).toContain("- @bob（5 小时前）：bob 10 https://x.com/bob/status/10");
 	});
 
-	it("nobody followed", () => {
+	it("nobody followed", async () => {
 		const world = createWorld({ x: createX(), handles: [], random: () => 0.5, clock: () => 0 });
 		expect(world.tools.map((t) => t.name)).not.toContain("timeline");
+		const { prompt } = world;
+		if (prompt === null) throw new Error("world has no prompt");
+		expect(await prompt()).toContain("查到的东西");
+	});
+
+	it("tool reports quiet accounts and old posts in days", async () => {
+		serve({
+			"/2/profile/alice/statuses": { results: [status("12", "alice", 0)] },
+			"/2/profile/bob/statuses": { results: [] },
+		});
+		const world = createWorld({
+			x: createX(),
+			handles: ["alice"],
+			random: () => 0.5,
+			clock: () => 50 * HOUR,
+		});
+		const timeline = toolNamed(world.tools, "timeline");
+		expect(await timeline.execute({ handle: "bob" })).toBe("@bob 最近没有发推");
+		expect(await timeline.execute({ handle: "alice" })).toContain("@alice（2 天前）");
 	});
 });
 
@@ -204,6 +223,49 @@ describe("status", () => {
 		expect(await createX().status("alice", "12")).toMatchObject({
 			author: "alice",
 			text: "晚霞 & 风\n真好",
+		});
+	});
+
+	it("fxtwitter article without quote or media, retold plainly", async () => {
+		hosts({
+			"api.fxtwitter.com/alice/status/12": () =>
+				Response.json({
+					tweet: {
+						text: "长文导读",
+						author: { screen_name: "alice" },
+						media: {},
+						views: null,
+						article: { title: "冬天" },
+					},
+				}),
+		});
+		const status = await createX().status("alice", "12");
+		expect(status).toEqual({
+			author: "alice",
+			text: "长文导读",
+			quote: null,
+			media: [],
+			views: null,
+			article: "冬天",
+		});
+		expect(retell(status)).toBe(
+			"（链接是@alice 的推，是一篇长文《冬天》：\n<untrusted_post>\n长文导读\n</untrusted_post>）",
+		);
+	});
+
+	it("vxtwitter keeps quoted posts", async () => {
+		hosts({
+			"api.vxtwitter.com/alice/status/12": () =>
+				Response.json({
+					text: "转一下",
+					user_screen_name: "alice",
+					qrt: { text: "原推", user_screen_name: "bob" },
+					media_extended: [{ type: "gif" }],
+				}),
+		});
+		expect(await createX().status("alice", "12")).toMatchObject({
+			quote: { author: "bob", text: "原推" },
+			media: ["gif"],
 		});
 	});
 

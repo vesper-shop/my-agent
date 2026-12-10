@@ -22,7 +22,7 @@ pnpm build     # Production build
 pnpm deploy    # Build and deploy to our Cloudflare account
 pnpm check     # Void codegen, then vp check: format, lint, type check
 pnpm test      # Unit tests (vp test --project unit)
-pnpm coverage  # Unit tests with v8 coverage of packages/*/src and apps/agent/src
+pnpm coverage  # Unit tests with v8 coverage; fails when any file in packages/*/src or apps/agent/src is below 80%
 pnpm test:e2e  # E2E: real `vp dev` + mock Telegram/Feishu/model/Nowledge Mem
 pnpm format    # vp fmt
 ```

@@ -1,5 +1,5 @@
-import { GESTURES, NEEDS, PROSPECTS, type Need, type Prospect } from "../sense";
-import { GO_EMOTIONS } from "../user";
+import { GESTURES, NEEDS, PROSPECTS, type Need, type Prospect } from "./sense";
+import { GO_EMOTIONS } from "./user";
 
 interface FullReading {
 	emotion: Record<string, number>;

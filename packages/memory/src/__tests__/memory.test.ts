@@ -219,6 +219,8 @@ describe("memory", () => {
 		expect(await tool("review_memories").execute({ about: "us" })).toBe(
 			"- 2026-12-01：我们约好每周五视频 [1]\n- 2026-12-01：每周五晚上我们视频 [2]",
 		);
+		expect(await tool("review_memories").execute({ about: "them" })).toBe("- 对方住在诺丁汉 [p]");
+		expect(await tool("review_memories").execute({ about: "self" })).toBe("nothing found");
 		expect(await memory.prompt()).toContain("- 每周五晚上我们视频");
 		tick(DAY);
 		expect(

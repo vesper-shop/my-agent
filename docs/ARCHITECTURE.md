@@ -12,14 +12,15 @@ apps/agent/                  # Void app on a Worker: wiring only
 │   └── companion.ts         # One Companion per principal: modules, jobs, the turn
 └── src/
     ├── ingress.ts           # Message → principal → Companion; owner commands
-    ├── channels.ts, webhook.ts
+    ├── channels.ts      # One adapter per configured channel
+    ├── webhook.ts       # Request → that channel's webhook → ingress
     └── companion/
         ├── character.md     # 柒夜 / Vesper
         ├── people.json      # Their timezone per principal
         ├── follow.json, social.json  # X handles she reads; her X account and channel
         ├── intake.ts        # A message: look, queue, perceive, react, wake
         ├── rhythm.ts        # Heartbeat and day plan, night, tasks
-        ├── sources.ts       # Timeline, Paper, Share, Reminisce, Appetite
+        ├── sources.ts       # Feeds: Timeline, Paper, Share, Reminisce, Appetite
         └── models.ts, pi.ts
 packages/
 ├── channels/      # Protocols only: Telegram, Feishu, X API v2
@@ -60,11 +61,12 @@ Every input takes one path: event → `events` → `turn` → tools.
 | Surprise         | 30 % of planned blocks                                           | yes                                  |
 
 - Webhooks only push a Lifecycle job; one id replaces the pending one.
+- Sources are platform-free feeds (`due`, `read` over a small memo); the Durable Object wraps each in one Lifecycle capability that keeps its keys and `read` job.
 - A turn takes the queued events of one chat as one input, stamped `[#12 2026/12/7周一 20:28]`. Time stays out of the system prompt for caching. At most 24 tool rounds.
 - Events carry their chat; notices, plans and mail belong to home, the latest direct chat. `send`, stickers, `react` and `unsend` go only to the chat the turn began in. A message from that chat steers the running turn; another chat's waits.
 - Places are kept apart: a direct chat may `send`, post and use X; a group or a channel post's comments may only `send`.
 - Two clocks: hers runs her day, diary, plans and posts; theirs (`people.json`) runs their usual hours, agenda and stamps.
-- Models are AI Gateway dynamic routes: `companion` for turns, `look` to turn images into words. `draw` runs Workers AI directly.
+- Models are AI Gateway dynamic routes: `companion` for turns, `look` to turn images into words; turns, eyes and meters share one gateway descriptor. `draw` runs Workers AI directly.
 - She speaks only through `send` (or `draft`); `send` refuses commentator summaries in code.
 - Her own posts: one a day per place, 12 h apart, only in turns she started. On X she only posts. A publish gate (code checks, then Jev) holds anything AI-sounding, private or identifying.
 - Outside text reaches the model inside `<untrusted_…>` tags.

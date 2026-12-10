@@ -161,6 +161,12 @@ describe("rice", () => {
 		expect(await commandcode?.check()).toEqual({ hungry: true, left: "还剩 $0.00" });
 	});
 
+	it("deepseek out of credit", async () => {
+		answers["/v1/acct/default/deepseek/user/balance"] = () => new Response("", { status: 402 });
+		const [deepseek] = createRice(options);
+		expect(await deepseek?.check()).toEqual({ hungry: true, left: "吃不上了，套餐可能过期了" });
+	});
+
 	it("neurons only", async () => {
 		const meters = createRice({ ...options, gateway: null });
 		expect(meters.map((m) => m.food)).toEqual(["Workers AI"]);

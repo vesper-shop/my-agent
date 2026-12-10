@@ -9,6 +9,7 @@ export default defineConfig({
 			include: ["packages/*/src/**/*.ts", "apps/agent/src/**/*.ts"],
 			exclude: ["**/__tests__/**"],
 			reporter: ["text"],
+			thresholds: { perFile: true, statements: 80, branches: 80, functions: 80, lines: 80 },
 		},
 		projects: [
 			{
