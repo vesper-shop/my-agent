@@ -80,11 +80,12 @@ export function moduleExtension(module: Module) {
 	});
 }
 
-export function stateExtension(persona: Persona) {
-	return defineExtension({
-		name: "state",
-		sections: [section("state", async () => (await persona.turn()).dynamic)],
-	});
+export async function brief(persona: Persona, modules: Module[]) {
+	const parts = [
+		(await persona.turn()).dynamic,
+		...modules.flatMap((m) => (m.brief === null ? [] : [m.brief()])),
+	].filter((part) => part.length > 0);
+	return `<state>\n${parts.join("\n\n")}\n</state>`;
 }
 
 export interface Run {

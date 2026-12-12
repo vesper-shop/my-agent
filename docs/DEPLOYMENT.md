@@ -74,6 +74,10 @@ cf email-routing rules create --zone <zone-id> --body '{"enabled":true,"matchers
 
 ## AI Gateway
 
+`IMAGES` re-encodes pictures for `look` (Free: 5,000 transformations a month, never billed).
+
 Gateway `default` has two dynamic routes. `companion`, for every turn: OpenCode Go `deepseek-v4-pro` → DeepSeek `deepseek-v4-pro` (no retries for either) → Command Code `deepseek/deepseek-v4-pro` → Command Code `deepseek/deepseek-v4.1-flash`. Command Code comes last because it alone serves the vision model `look` needs, so its quota is kept for that. `look`, only for describing an image: Command Code `deepseek/deepseek-v4-flash-vision-exp`; no provider offers a v4.1 vision model yet. Called on `/compat` with `CF_AIG_TOKEN`, since the AI binding skips custom providers (`custom-<slug>`). Upstream keys live in Provider Keys.
+
+Gateway logs: 100,000 kept, oldest deleted first.
 
 Command Code's balance and usage windows (`/v1/billing/credits`) sit outside its `/provider/v1` API, so Appetite reads them through a second custom provider, `commandcode-api` with base URL `https://api.commandcode.ai/v1`, which carries the same Command Code key in Provider Keys.

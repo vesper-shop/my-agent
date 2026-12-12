@@ -81,9 +81,11 @@ describe("memory", () => {
 			importance: 0.6,
 		});
 		await memory.recall("豆豆");
-		expect(await memory.prompt()).toContain("对方的猫叫豆豆 [1]");
+		expect(memory.brief()).toContain("对方的猫叫豆豆 [1]");
+		expect(memory.brief()).toBe("");
 		await memory.recall("面试");
-		expect(await memory.prompt()).not.toContain("豆豆");
+		expect(memory.brief()).not.toContain("豆豆");
+		expect(await memory.prompt()).not.toContain("想起来");
 	});
 
 	it("worth remembering", async () => {
@@ -109,12 +111,15 @@ describe("memory", () => {
 		const { memory } = setup(nodeSql(), decide);
 		await memory.weigh("我对咖啡因敏感");
 		expect(said).toEqual([JSON.stringify({ said: "我对咖啡因敏感" })]);
-		expect(await memory.prompt()).toContain("值得长期记住的对方的喜好（重要度约 0.7）");
-		expect(await memory.prompt()).not.toContain("about: us");
+		const told = memory.brief();
+		expect(told).toContain("值得长期记住的对方的喜好（重要度约 0.7）");
+		expect(told).not.toContain("about: us");
 		await memory.weigh("哈哈");
-		expect(await memory.prompt()).not.toContain("值得记下");
-		expect(await memory.prompt()).toContain("用 remember（about: us）记下");
+		const shared = memory.brief();
+		expect(shared).not.toContain("值得记下");
+		expect(shared).toContain("用 remember（about: us）记下");
 		await expect(memory.weigh("嗯")).rejects.toThrow("Jev is down");
+		expect(memory.brief()).toBe("");
 		expect(await memory.prompt()).not.toContain("值得记下");
 	});
 

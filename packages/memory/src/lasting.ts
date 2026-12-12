@@ -172,12 +172,10 @@ export function createLasting({ sql, clock, timezone, nowledge, decide }: Lastin
 			recalled = await nowledge.search(cue, RECALL_LIMIT, RECALL_THRESHOLD);
 		},
 		weigh: async (cue: string) => {
-			worth = null;
-			shared = false;
 			if (decide === null) return;
 			const answers = v.parse(WorthAnswers, await decide({ said: cue }, WORTH));
 			const { lasting, kind, importance } = answers;
-			shared = answers.shared.noul >= WORTH_THRESHOLD;
+			shared = shared || answers.shared.noul >= WORTH_THRESHOLD;
 			if (lasting.noul >= WORTH_THRESHOLD)
 				worth = {
 					kind: kind.choice,
@@ -193,7 +191,15 @@ export function createLasting({ sql, clock, timezone, nowledge, decide }: Lastin
 				...(self.length ? [`## 你说过的关于自己的事\n${list(self)}\n前后要一致。`] : []),
 				...(us.length ? [`## 你们之间的\n${list(us)}\n合适的时候自然地用上。`] : []),
 				`## 你给自己记的事\n${notes.length ? notes.map((m) => `- [${m.id}] ${m.content}`).join("\n") : "（没有）"}`,
-				`## 想起来的事\n${recalled.length ? `是以前随手记下的笔记，口气各不相同：「用户」说的就是ta，用你自己的话去理解，不照搬里面的说法。\n${recalled.map(line).join("\n")}` : "（没有）"}`,
+			].join("\n\n");
+		},
+		brief: () => {
+			const told = [
+				...(recalled.length
+					? [
+							`## 想起来的事\n是以前随手记下的笔记，口气各不相同：「用户」说的就是ta，用你自己的话去理解，不照搬里面的说法。\n${recalled.map(line).join("\n")}`,
+						]
+					: []),
 				...(worth
 					? [
 							`## 值得记下的事\n对方刚才的话里有值得长期记住的${KIND_WORD[worth.kind]}（重要度约 ${worth.importance}）。上面没有的话，用 remember 记下。`,
@@ -205,6 +211,10 @@ export function createLasting({ sql, clock, timezone, nowledge, decide }: Lastin
 						]
 					: []),
 			].join("\n\n");
+			recalled = [];
+			worth = null;
+			shared = false;
+			return told;
 		},
 		them: async () => (await load()).profile,
 	};

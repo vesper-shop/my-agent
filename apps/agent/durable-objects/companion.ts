@@ -1,4 +1,3 @@
-import { Buffer } from "node:buffer";
 import { DurableObject } from "cloudflare:workers";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
@@ -45,6 +44,7 @@ import socialConfig from "#companion/social.json";
 import { markdown } from "#companion/markdown";
 import {
 	describe,
+	sight,
 	gateway,
 	localPaint,
 	openAiCompatible,
@@ -53,11 +53,11 @@ import {
 	type Gateway,
 } from "#companion/models";
 import {
+	brief,
 	failuresExtension,
 	gesturesExtension,
 	moduleExtension,
 	personaExtension,
-	stateExtension,
 } from "#companion/pi";
 import { createIntake, Heard } from "#companion/intake";
 import { createRhythm } from "#companion/rhythm";
@@ -78,6 +78,7 @@ const RECENT_LIMIT = 20;
 const ENGAGED_MS = 5 * 60_000;
 const MAX_TURNS = 24;
 const MAX_LINKS = 2;
+const COMPACTION = { reserveTokens: 80_000, backgroundTokens: 16_000, keepRecentTokens: 12_000 };
 
 const Weigh = v.object({ said: v.string() });
 const Text = v.nullish(v.string(), null);
@@ -138,6 +139,10 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		store: {
 			load: () => v.parse(v.nullish(StickerState, null), this.ctx.storage.kv.get("stickers")),
 			save: (state) => this.ctx.storage.kv.put("stickers", state),
+		},
+		seen: {
+			get: (key) => v.parse(Text, this.ctx.storage.kv.get(`sticker:${key}`)),
+			put: (key, text) => this.ctx.storage.kv.put(`sticker:${key}`, text),
 		},
 	});
 	private readonly triage = createTriage({
@@ -283,6 +288,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		}),
 		share({
 			open: () => this.social.open(),
+			posted: () => this.social.posted(),
 			awake: () => this.persona.awake(),
 			arrive: this.arrive,
 			timezone: this.timezone,
@@ -315,21 +321,21 @@ class CompanionObject extends DurableObject<CloudBindings> {
 				})
 		).map((meter) => appetite(meter, this.arrive)),
 	].map((feed) => new Source(feed));
+	private readonly modules = [
+		this.memory,
+		this.plans,
+		this.life,
+		this.draw,
+		this.world,
+		this.social,
+		...(this.journal ? [this.journal] : []),
+	];
 	private readonly registry = createRegistry();
 	readonly harness = new PiHarness({
 		harness: ({ storage, context, instrument }) => {
 			this.registry.install(personaExtension(this.persona, this.events));
 			this.registry.install(failuresExtension);
-			for (const module of [
-				this.memory,
-				this.plans,
-				this.life,
-				this.draw,
-				this.world,
-				this.social,
-				...(this.journal ? [this.journal] : []),
-			])
-				this.registry.install(moduleExtension(module));
+			for (const module of this.modules) this.registry.install(moduleExtension(module));
 			this.registry.install(
 				gesturesExtension({
 					react: (reaction) => this.conversation.react(reaction),
@@ -340,13 +346,17 @@ class CompanionObject extends DurableObject<CloudBindings> {
 				name: "web",
 				tools: [webSearchTool({ binding: this.env.AI }), webFetchTool({ binding: this.env.AI })],
 			});
-			this.registry.install(stateExtension(this.persona));
 			return Harness.open(
 				storage,
 				instrument({
 					models: this.setup.models,
 					registry: this.registry,
-					settings: { toolExecution: "sequential", steeringMode: "all", followUpMode: "all" },
+					settings: {
+						toolExecution: "sequential",
+						steeringMode: "all",
+						followUpMode: "all",
+						compaction: COMPACTION,
+					},
 				}),
 				context,
 			);
@@ -363,6 +373,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		persona: this.persona,
 		recent: () => this.recent(),
 		look: (name, ref) => this.look(name, ref),
+		sticker: (name, ref, key) => this.stickers.recognize(key, () => this.look(name, ref)),
 		links: (text) =>
 			Promise.all(
 				statusLinks(text)
@@ -373,6 +384,14 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		wake: (delay) => this.wake(delay),
 		tick: () => this.tick(),
 		mine: (origin) => this.social.mine(origin),
+		weigh: async (id, said) => {
+			await this.lifecycle.jobs.push({
+				id: `weigh:${id}`,
+				fn: "weigh",
+				time: Date.now(),
+				payload: { said },
+			});
+		},
 		perceive: async (id, heard) => {
 			await this.lifecycle.jobs.push({
 				id: `perceive:${id}`,
@@ -511,16 +530,8 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		if (busy && !same) return { rescheduleAt: Date.now() + BUSY_RETRY_MS };
 		if (!busy) await this.persona.observe({ kind: "wake" });
 		this.persona.recall(queued.said);
-		if (queued.said) {
-			await this.memory.recall(queued.said);
-			await this.lifecycle.jobs.push({
-				id: `weigh:${queued.ids[0]}`,
-				fn: "weigh",
-				time: Date.now(),
-				payload: { said: queued.said },
-			});
-		}
-		await this.harness.submit(queued.input, {
+		if (queued.said) await this.memory.recall(queued.said);
+		await this.harness.submit(`${await brief(this.persona, this.modules)}\n${queued.input}`, {
 			operationId: queued.ids.join(" "),
 			whenBusy: busy ? "steer" : "reject",
 		});
@@ -541,9 +552,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	private async look(name: ChannelName, ref: string) {
-		const image = await channel(name).image(ref);
-		const data = Buffer.from(await image.arrayBuffer()).toString("base64");
-		return describe(this.eyes, { type: "image", data, mimeType: image.type });
+		return describe(this.eyes, await sight(this.env.IMAGES, await channel(name).image(ref)));
 	}
 }
 

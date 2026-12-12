@@ -157,20 +157,24 @@ export function createTheirs({ sql, clock, timezone, decide, changed }: TheirsOp
 	return {
 		tools,
 		async weigh(said: string) {
-			mentioned = { timed: false, worry: false };
 			if (decide === null) return;
 			const { timed, worry } = v.parse(Mentions, await decide({ said }, MENTIONS));
-			mentioned = { timed: timed.noul >= MENTIONED, worry: worry.noul >= MENTIONED };
+			mentioned = {
+				timed: mentioned.timed || timed.noul >= MENTIONED,
+				worry: mentioned.worry || worry.noul >= MENTIONED,
+			};
 		},
-		prompt() {
+		brief() {
 			const now = clock();
 			const soon = list().filter((r) => r.at - now < AHEAD);
+			const { timed, worry } = mentioned;
+			mentioned = { timed: false, worry: false };
 			return [
 				`## 你替ta记着的事\n${soon.length ? soon.map((r) => (r.kind === "care" ? `- 惦记着：${r.what}` : `- ${r.what}：${local(r.at)}，${left(r.at)}`)).join("\n") : "（一周内没有）"}`,
-				...(mentioned.timed
+				...(timed
 					? ["ta刚才提到一件有时间的事。还没记的话，用 track 记下；时间不清楚就顺口问一句。"]
 					: []),
-				...(mentioned.worry
+				...(worry
 					? ["ta刚才提到一件让ta烦心的事。还没记的话，用 follow_up 记下，明天问问ta好些没有。"]
 					: []),
 			].join("\n\n");

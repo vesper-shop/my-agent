@@ -40,11 +40,15 @@ export function channelTools({
 				const requested = quota.requested();
 				const spent = requested ? null : quota.spent(["channel"], "posted");
 				if (spent) return declined("posted", spent);
-				const held = await review({ place: "channel", text });
+				const held = await review({
+					place: "channel",
+					text,
+					own: !requested,
+				});
 				if (held) return declined("posted", `${held}. Let it go, or say it differently`);
 				const { id: posted, refused: no } = await post(text, image);
 				if (posted === null) return turnedDown("posted", no);
-				ledger.record("channel", posted, clock(), requested);
+				ledger.record("channel", posted, clock(), requested, text);
 				return "posted in the channel";
 			},
 		),

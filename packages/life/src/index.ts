@@ -11,6 +11,7 @@ export interface LifeOptions {
 
 export interface Life extends Module {
 	prompt(): string;
+	brief(): string;
 	due(): boolean;
 	plan(weather: string | null): string;
 	delay(engaged: boolean): number;
@@ -18,7 +19,7 @@ export interface Life extends Module {
 }
 
 export const DAWN = 4 * 60;
-const RECENT_DAYS = 3;
+const RECENT_DAYS = 7;
 const LEAVING = 15;
 const GLANCE: [number, number] = [3, 15];
 const AWAY: [number, number] = [20, 60];
@@ -42,6 +43,14 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 		},
 		tools,
 		prompt() {
+			const going = ongoing(local.day(clock())).filter((t) => t.until === null);
+			return [
+				"## 你自己的生活",
+				...(going.length ? [`这阵子在做的事：${going.map(thread).join("；")}`] : []),
+				"找ta或ta问起时，可以分享今天吃了什么、遇到了什么、在做什么，像跟最亲近的人报备日常：语气轻快可爱，偶尔带个颜文字。忙的时候回得简短些。ta的消息是你忙的时候发来的、现在才看到，就自然地说一声，比如刚忙完。",
+			].join("\n");
+		},
+		brief() {
 			const now = clock();
 			const at = local.minutes(now);
 			const day = local.day(now);
@@ -50,10 +59,8 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 			const current = today.find((r) => minutesOf(r.start) <= at && at < minutesOf(r.end));
 			const upcoming = today.find((r) => minutesOf(r.start) > at);
 			const leaving = upcoming && minutesOf(upcoming.start) - at <= LEAVING ? upcoming : null;
-			const going = ongoing(day).filter((t) => t.until === null);
 			return [
-				"## 你自己的生活",
-				...(going.length ? [`这阵子在做的事：${going.map(thread).join("；")}`] : []),
+				"## 你这会儿",
 				...(today.length
 					? [
 							current ? `现在：${line(current)}` : "现在：空闲",
@@ -69,7 +76,6 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 							`${minutesOf(leaving.start) - at} 分钟后要去${leaving.what}：聊到一个段落就说一声再走，不用硬撑着聊。`,
 						]
 					: []),
-				"找ta或ta问起时，可以分享今天吃了什么、遇到了什么、在做什么，像跟最亲近的人报备日常：语气轻快可爱，偶尔带个颜文字。忙的时候回得简短些。ta的消息是你忙的时候发来的、现在才看到，就自然地说一声，比如刚忙完。",
 			].join("\n");
 		},
 		due() {

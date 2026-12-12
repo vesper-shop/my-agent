@@ -250,7 +250,7 @@ const MAX_LABELS = 4;
 export const RISK_THRESHOLD = 0.3;
 const REPLY_THRESHOLD = 0.2;
 const JOIN_THRESHOLD = 0.57;
-const NO_GESTURE_CEILING = 0.3;
+const NO_GESTURE_CEILING = 0.1;
 const DEADBAND = 0.15;
 
 const bipolar = (a: { score: number }) => a.score / 2 - 1;

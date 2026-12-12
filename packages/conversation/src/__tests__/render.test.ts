@@ -86,22 +86,22 @@ describe("said", () => {
 	});
 
 	it("sticker", () => {
-		expect(
-			said(text({ text: "", attachment: { kind: "sticker", emoji: "😂" } }), {
-				quoted: null,
-				seen: null,
-				linked: [],
-				comment: false,
-			}),
-		).toBe("（发来一个表情包：😂）");
-		expect(
-			said(text({ text: "", attachment: { kind: "sticker", emoji: null } }), {
-				quoted: null,
-				seen: null,
-				linked: [],
-				comment: false,
-			}),
-		).toBe("（发来一个表情包）");
+		const sticker = (emoji: string | null) =>
+			text({ text: "", attachment: { kind: "sticker", emoji, ref: "t", key: "u" } });
+		const context = { quoted: null, linked: [], comment: false };
+		expect(said(sticker("😂"), { ...context, seen: null })).toBe("（发来一个表情包：😂）");
+		expect(said(sticker(null), { ...context, seen: null })).toBe("（发来一个表情包）");
+		expect(said(sticker("😂"), { ...context, seen: "一只举牌的猫" })).toBe(
+			"（发来一个表情包：😂，画的是一只举牌的猫）",
+		);
+	});
+
+	it("who speaks in a group", () => {
+		const context = { quoted: null, seen: null, linked: [], comment: true };
+		const group = { direct: false, address: { chatId: "-100", replyTo: "1" } };
+		expect(said(text({ ...group, from: "aiden" }), context)).toMatch(/^aiden：/);
+		expect(said(text({ ...group, from: null }), context)).toMatch(/^ta：/);
+		expect(said(text({ from: null }), context)).not.toMatch(/^ta：/);
 	});
 
 	it("unreadable", () => {

@@ -31,6 +31,8 @@ export interface SignedRequest {
 }
 
 export const RECALLED = "对方养了一只叫团子的猫";
+const WEBP = "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=";
+export const SEEN = "一只举牌的猫";
 
 function nowledge(tools: string[]) {
 	const server = new McpServer({ name: "nowledge-e2e", version: "1.0.0" });
@@ -87,6 +89,11 @@ export async function startMockApis(): Promise<MockApis> {
 				);
 				return;
 			}
+			if (pathname.startsWith("/file/")) {
+				res.setHeader("content-type", "image/webp");
+				res.end(Buffer.from(WEBP, "base64"));
+				return;
+			}
 			if (pathname.endsWith("/chat/completions")) {
 				res.setHeader("content-type", "text/event-stream");
 				res.end(completion(raw));
@@ -113,6 +120,9 @@ function reply(path: string) {
 			result: { id: 1, is_bot: true, first_name: "e2e", username: "e2e_bot" },
 		};
 	}
+	if (path.endsWith("/getFile")) {
+		return { ok: true, result: { file_id: "f", file_unique_id: "f", file_path: "thumbs/f.webp" } };
+	}
 	if (path.endsWith("/sendMessage") || path.endsWith("/sendPhoto")) {
 		return { ok: true, result: { message_id: 1, date: 0, chat: { id: 0, type: "private" } } };
 	}
@@ -128,8 +138,8 @@ function reply(path: string) {
 const Content = v.union([
 	v.string(),
 	v.pipe(
-		v.array(v.object({ text: v.string() })),
-		v.transform((parts) => parts.map((part) => part.text).join("")),
+		v.array(v.union([v.object({ text: v.string() }), v.object({ type: v.literal("image_url") })])),
+		v.transform((parts) => parts.map((part) => ("text" in part ? part.text : SEEN)).join("")),
 	),
 	v.pipe(
 		v.null(),
@@ -166,6 +176,7 @@ function next(last: { role: string; content: string } | undefined): Delta {
 		return { content: "" };
 	}
 	if (!last || last.role !== "user") return { content: "" };
+	if (last.content === SEEN) return { content: SEEN };
 	const said = echo(last.content);
 	if (said.includes("画"))
 		return {

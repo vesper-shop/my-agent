@@ -90,6 +90,7 @@ describe("fromAnswers", () => {
 			read({ emotion: { joy: 1 }, intensity: 2, gesture }).gesture;
 		expect(tapped({ party: 0.3, like: 0.25, heart: 0.15, none: 0.05 })).toBe("party");
 		expect(tapped({ like: 0.54, none: 0.45 })).toBeNull();
+		expect(tapped({ like: 0.8, none: 0.15 })).toBeNull();
 		expect(tapped({ none: 1 })).toBeNull();
 	});
 
@@ -163,7 +164,7 @@ describe("persona with decide", () => {
 				intensity: 4,
 				need: "listen",
 				forUser: 0,
-				gesture: { hug: 0.9, none: 0.1 },
+				gesture: { hug: 0.95, none: 0.05 },
 			}),
 		);
 		await persona.observe({ kind: "user", text: "外婆走了" });

@@ -12,6 +12,7 @@ import {
 	gateway,
 	localPaint,
 	openAiCompatible,
+	sight,
 	workersPaint,
 	type ModelSetup,
 } from "#companion/models";
@@ -43,6 +44,36 @@ suite("describe", () => {
 	it("failure", async () => {
 		const failed = fauxAssistantMessage("", { stopReason: "error", errorMessage: "too large" });
 		await expect(describe(setup(failed), image)).rejects.toThrow("too large");
+	});
+});
+
+suite("sight", () => {
+	it("hands the model a still jpeg no larger than it needs", async () => {
+		const asked: (ImageTransform | ImageOutputOptions)[] = [];
+		const transformer: ImageTransformer = {
+			transform(transform) {
+				asked.push(transform);
+				return transformer;
+			},
+			draw: () => transformer,
+			output: async (options) => {
+				asked.push(options);
+				return {
+					response: () => new Response(),
+					contentType: () => "image/jpeg",
+					image: () => new Blob(["AQID"]).stream(),
+				};
+			},
+		};
+		const seen = await sight(
+			{ input: () => transformer },
+			new Blob(["webp"], { type: "image/webp" }),
+		);
+		expect(seen).toEqual({ type: "image", data: "AQID", mimeType: "image/jpeg" });
+		expect(asked).toEqual([
+			{ width: 1024, height: 1024, fit: "scale-down" },
+			{ format: "image/jpeg", background: "#ffffff" },
+		]);
 	});
 });
 

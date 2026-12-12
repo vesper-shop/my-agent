@@ -18,6 +18,7 @@ export function createJournal({ vesper, clock, timezone, alone }: JournalOptions
 	return {
 		name: "journal",
 		prompt: null,
+		brief: null,
 		tools: [
 			tool(
 				"their_journal",

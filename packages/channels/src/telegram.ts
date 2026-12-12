@@ -132,8 +132,15 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 			const largest = message.photo.at(-1);
 			if (largest) return { kind: "image", ref: largest.file_id };
 		}
-		if (message.sticker)
-			return { kind: "sticker", emoji: message.sticker.emoji ? message.sticker.emoji : null };
+		if (message.sticker) {
+			const { emoji, thumbnail, file_id, file_unique_id, is_animated, is_video } = message.sticker;
+			return {
+				kind: "sticker",
+				emoji: emoji ? emoji : null,
+				ref: !is_animated && !is_video ? file_id : thumbnail ? thumbnail.file_id : null,
+				key: file_unique_id,
+			};
+		}
 		for (const [key, what] of FRAMED) {
 			const media = message[key];
 			if (media && media.thumbnail) return { kind: "frame", ref: media.thumbnail.file_id, what };

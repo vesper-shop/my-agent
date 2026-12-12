@@ -44,6 +44,7 @@ function setup(decide: Decide | null = null) {
 	const woke: number[] = [];
 	const looked: string[] = [];
 	const linked: string[] = [];
+	const weighed: string[] = [];
 	const intake = createIntake({
 		conversation,
 		events,
@@ -53,6 +54,10 @@ function setup(decide: Decide | null = null) {
 			looked.push(ref);
 			return "一张晚霞";
 		},
+		sticker: async (_name, ref, key) => {
+			looked.push(`${ref}:${key}`);
+			return "一只举牌的猫";
+		},
 		links: async (text) => {
 			linked.push(text);
 			return [];
@@ -61,9 +66,10 @@ function setup(decide: Decide | null = null) {
 		wake: async (delay) => void woke.push(delay),
 		tick: async () => {},
 		mine: (origin) => origin === "31",
+		weigh: async (id) => void weighed.push(id),
 		perceive: async (_id, h) => void heard.push(h),
 	});
-	return { intake, events, heard, woke, looked, linked, reacted };
+	return { intake, events, heard, woke, looked, linked, reacted, weighed };
 }
 
 const base: Pick<InboundMessage, "channel" | "senderId" | "sentAt"> = {
@@ -119,6 +125,17 @@ describe("intake", () => {
 		expect(events.queued("telegram:42")).toMatchObject({ chat: "telegram:-100" });
 	});
 
+	it("weighs only direct words", async () => {
+		const { intake, weighed } = setup();
+		await intake.read(dm("1", "5"), false);
+		await intake.read(group("2", "7"), false);
+		await intake.read(
+			{ ...base, kind: "reaction", eventId: "3", messageId: "1", chatId: "42", emoji: "❤" },
+			false,
+		);
+		expect(weighed).toHaveLength(1);
+	});
+
 	it("own post", async () => {
 		const { intake, events, heard } = setup();
 		await intake.read({ ...group("1", "9"), kind: "post", origin: "31" }, false);
@@ -135,9 +152,17 @@ describe("intake", () => {
 	it("looks at images and links when senses are on", async () => {
 		const { intake, looked, linked, events } = setup();
 		await intake.read({ ...dm("1", "5"), attachment: { kind: "image", ref: "photo-1" } }, true);
-		await intake.read({ ...dm("2", "6"), attachment: { kind: "sticker", emoji: null } }, true);
-		expect(looked).toEqual(["photo-1"]);
-		expect(linked).toEqual(["在吗", "在吗"]);
+		await intake.read(
+			{ ...dm("2", "6"), attachment: { kind: "sticker", emoji: null, ref: null, key: "a" } },
+			true,
+		);
+		await intake.read(
+			{ ...dm("3", "7"), attachment: { kind: "sticker", emoji: "😂", ref: "thumb", key: "b" } },
+			true,
+		);
+		expect(looked).toEqual(["photo-1", "thumb:b"]);
+		expect(linked).toEqual(["在吗", "在吗", "在吗"]);
+		expect(events.queued(null)?.input).toContain("（发来一个表情包：😂，画的是一只举牌的猫）");
 		expect(events.queued(null)).toMatchObject({ chat: "telegram:42" });
 	});
 

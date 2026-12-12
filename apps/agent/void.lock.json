@@ -19,12 +19,18 @@
       "binding": "ANALYTICS_SQL",
       "remote": true
     },
+    "images": {
+      "binding": "IMAGES"
+    },
     "observability": {
       "logs": {
         "enabled": true,
         "invocation_logs": true
       },
       "traces": {
+        "enabled": true
+      },
+      "issues": {
         "enabled": true
       }
     }
@@ -36,6 +42,7 @@
       "nodejs_compat"
     ],
     "upload_source_maps": true,
+    "workers_dev": false,
     "preview_urls": false,
     "routes": [
       {
@@ -47,12 +54,18 @@
       "binding": "ANALYTICS_SQL",
       "remote": true
     },
+    "images": {
+      "binding": "IMAGES"
+    },
     "observability": {
       "logs": {
         "enabled": true,
         "invocation_logs": true
       },
       "traces": {
+        "enabled": true
+      },
+      "issues": {
         "enabled": true
       }
     },
@@ -72,8 +85,7 @@
         ]
       }
     ],
-    "account_id": "fb71c4eceaf623ae1b19b8b37d7a38cf",
-    "workers_dev": false
+    "account_id": "fb71c4eceaf623ae1b19b8b37d7a38cf"
   },
-  "text": "{\n  \"name\": \"my-agent\",\n  \"compatibility_date\": \"2026-11-30\",\n  \"compatibility_flags\": [\n    \"nodejs_compat\"\n  ],\n  \"upload_source_maps\": true,\n  \"preview_urls\": false,\n  \"routes\": [\n    {\n      \"pattern\": \"agent.you-find.me\",\n      \"custom_domain\": true\n    }\n  ],\n  \"analytics\": {\n    \"binding\": \"ANALYTICS_SQL\",\n    \"remote\": true\n  },\n  \"observability\": {\n    \"logs\": {\n      \"enabled\": true,\n      \"invocation_logs\": true\n    },\n    \"traces\": {\n      \"enabled\": true\n    }\n  },\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"COMPANION\",\n        \"class_name\": \"CompanionDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-companion-v1\",\n      \"new_sqlite_classes\": [\n        \"CompanionDurableObject\"\n      ]\n    }\n  ],\n  \"account_id\": \"fb71c4eceaf623ae1b19b8b37d7a38cf\",\n  \"workers_dev\": false\n}\n"
+  "text": "{\n  \"name\": \"my-agent\",\n  \"compatibility_date\": \"2026-11-30\",\n  \"compatibility_flags\": [\n    \"nodejs_compat\"\n  ],\n  \"upload_source_maps\": true,\n  \"workers_dev\": false,\n  \"preview_urls\": false,\n  \"routes\": [\n    {\n      \"pattern\": \"agent.you-find.me\",\n      \"custom_domain\": true\n    }\n  ],\n  \"analytics\": {\n    \"binding\": \"ANALYTICS_SQL\",\n    \"remote\": true\n  },\n  \"images\": {\n    \"binding\": \"IMAGES\"\n  },\n  \"observability\": {\n    \"logs\": {\n      \"enabled\": true,\n      \"invocation_logs\": true\n    },\n    \"traces\": {\n      \"enabled\": true\n    },\n    \"issues\": {\n      \"enabled\": true\n    }\n  },\n  \"durable_objects\": {\n    \"bindings\": [\n      {\n        \"name\": \"COMPANION\",\n        \"class_name\": \"CompanionDurableObject\"\n      }\n    ]\n  },\n  \"migrations\": [\n    {\n      \"tag\": \"void-durable-companion-v1\",\n      \"new_sqlite_classes\": [\n        \"CompanionDurableObject\"\n      ]\n    }\n  ],\n  \"account_id\": \"fb71c4eceaf623ae1b19b8b37d7a38cf\"\n}\n"
 }

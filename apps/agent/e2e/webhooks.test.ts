@@ -4,6 +4,7 @@ import {
 	Completion,
 	feishuRequest,
 	RECALLED,
+	SEEN,
 	startDevServer,
 	startMockApis,
 	waitFor,
@@ -28,6 +29,7 @@ beforeAll(async () => {
 		OWNERS: JSON.stringify({
 			"telegram:42": "e2e",
 			[`telegram:${CHANNEL}`]: "e2e",
+			[`telegram:${GROUP}`]: "e2e",
 			"feishu:ou_e2e": "e2e",
 		}),
 		TELEGRAM_BOT_TOKEN: "e2e-token",
@@ -144,9 +146,15 @@ describe("telegram webhook", () => {
 
 	it("prompt", async () => {
 		expect(mock.tools).toContain("memory_search");
-		const [system] = lastPrompt();
+		const [system, ...rest] = lastPrompt();
 		expect(system).toMatchObject({ role: "system", content: expect.stringContaining("柒夜") });
-		expect(system).toMatchObject({ content: expect.stringContaining(RECALLED) });
+		expect(system).toMatchObject({ content: expect.not.stringContaining("## 想起来的事") });
+		expect(rest).toContainEqual({
+			role: "user",
+			content: expect.stringMatching(
+				new RegExp(`^<state>\\n[\\s\\S]*## 想起来的事[\\s\\S]*${RECALLED}[\\s\\S]*</state>`),
+			),
+		});
 		const request = bodies("/chat/completions").at(-1);
 		expect(request).toMatchObject({
 			temperature: expect.any(Number),
@@ -202,37 +210,47 @@ describe("telegram webhook", () => {
 	});
 
 	it("sticker", async () => {
-		const sticker = await telegram({
-			update_id: run + 30,
-			message: {
-				message_id: run + 30,
-				date: now(),
-				from: user(42),
-				chat: { id: 42, type: "private", first_name: "u" },
-				reply_to_message: {
-					message_id: run + 1,
+		const sticker = (updateId: number) =>
+			telegram({
+				update_id: updateId,
+				message: {
+					message_id: updateId,
 					date: now(),
+					from: user(42),
 					chat: { id: 42, type: "private", first_name: "u" },
-					text: "想你了",
+					reply_to_message: {
+						message_id: run + 1,
+						date: now(),
+						chat: { id: 42, type: "private", first_name: "u" },
+						text: "想你了",
+					},
+					sticker: {
+						file_id: "s",
+						file_unique_id: "s",
+						type: "regular",
+						width: 512,
+						height: 512,
+						is_animated: true,
+						is_video: false,
+						emoji: "😂",
+						thumbnail: { file_id: "t", file_unique_id: "t", width: 128, height: 128 },
+					},
 				},
-				sticker: {
-					file_id: "s",
-					file_unique_id: "s",
-					type: "regular",
-					width: 512,
-					height: 512,
-					is_animated: false,
-					is_video: false,
-					emoji: "😂",
-				},
-			},
-		});
-		expect(sticker.status).toBe(200);
-		await waitFor(() =>
-			sent("/chat/completions").some(
-				(c) => c.body.includes("发来一个表情包：😂") && c.body.includes("自己说的「想你了」"),
-			),
-		);
+			});
+		const told = () =>
+			sent("/chat/completions").filter((c) => c.body.includes(`发来一个表情包：😂，画的是${SEEN}`))
+				.length;
+		expect((await sticker(run + 30)).status).toBe(200);
+		await waitFor(() => told() > 0);
+		expect(sent("/chat/completions").some((c) => c.body.includes("自己说的「想你了」"))).toBe(true);
+		expect(bodies("/getFile")).toEqual([{ file_id: "t" }]);
+		expect(
+			sent("/chat/completions").some((c) => c.body.includes('"url":"data:image/jpeg;base64,')),
+		).toBe(true);
+		const before = told();
+		expect((await sticker(run + 31)).status).toBe(200);
+		await waitFor(() => told() > before);
+		expect(sent("/getFile")).toHaveLength(1);
 	});
 
 	it("channel post", async () => {
@@ -291,6 +309,36 @@ describe("telegram webhook", () => {
 		await waitFor(() => replies().length > 0);
 		expect(JSON.stringify(lastPrompt())).toContain("评论区里的留言");
 		expect(replies()).toHaveLength(1);
+	});
+
+	it("tells them apart in the comments", async () => {
+		const before = sent("/sendMessage").length;
+		const comment = (updateId: number, from: object, text: string) =>
+			telegram({
+				update_id: updateId,
+				message: {
+					message_id: updateId,
+					message_thread_id: 900,
+					date: now(),
+					text,
+					from,
+					chat: { id: GROUP, type: "supergroup", title: "g" },
+				},
+			});
+		expect((await comment(run + 70, { ...user(7), first_name: "aiden" }, "她是谁")).status).toBe(
+			200,
+		);
+		expect((await comment(run + 71, user(42), "别理他")).status).toBe(200);
+		const prompted = (text: string) => sent("/chat/completions").some((c) => c.body.includes(text));
+		await waitFor(() => prompted("aiden：") && prompted("别理他"));
+		const all = sent("/chat/completions")
+			.map((c) => c.body)
+			.join("\n");
+		expect(all).toMatch(/aiden：[^"]*\\n她是谁/);
+		expect(all).toMatch(/ta：[^"]*\\n别理他/);
+		await waitFor(() => bodies("/sendMessage").slice(before).length > 0);
+		for (const reply of bodies("/sendMessage").slice(before))
+			expect(reply.chat_id).toBe(String(GROUP));
 	});
 
 	it("two chats", async () => {

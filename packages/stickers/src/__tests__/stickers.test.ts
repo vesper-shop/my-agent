@@ -21,11 +21,27 @@ function memory() {
 	return { load: () => saved, save: (state: StickerState) => void (saved = state) };
 }
 
+function seen() {
+	const known = new Map<string, string>();
+	return {
+		get: (key: string) => {
+			const text = known.get(key);
+			return text === undefined ? null : text;
+		},
+		put: (key: string, text: string) => void known.set(key, text),
+	};
+}
+
 function setup(send: number, category: string, random = () => 0) {
 	const states: State[] = [];
 	const decide: Decide = async (state) => (states.push(state), answer(send, category));
 	const store = memory();
-	return { stickers: createStickers({ random, decide, store }), states, decide, store };
+	return {
+		stickers: createStickers({ random, decide, store, seen: seen() }),
+		states,
+		decide,
+		store,
+	};
 }
 
 async function after(stickers: Stickers, times: number) {
@@ -50,7 +66,7 @@ describe("stickers", () => {
 	it("cooldown survives restart", async () => {
 		const { stickers, decide, store } = setup(0.9, "happy");
 		await after(stickers, 2);
-		const again = createStickers({ random: () => 0, decide, store });
+		const again = createStickers({ random: () => 0, decide, store, seen: seen() });
 		expect(await after(again, 3)).toEqual([null, null, expect.stringMatching(/^https:\/\//)]);
 	});
 
@@ -69,7 +85,10 @@ describe("stickers", () => {
 
 	it("never without decide", async () => {
 		expect(
-			await after(createStickers({ random: () => 0, decide: null, store: memory() }), 8),
+			await after(
+				createStickers({ random: () => 0, decide: null, store: memory(), seen: seen() }),
+				8,
+			),
 		).toEqual(Array(8).fill(null));
 	});
 
@@ -78,6 +97,7 @@ describe("stickers", () => {
 			random: () => 0,
 			decide: async () => answer(0.9, "nope"),
 			store: memory(),
+			seen: seen(),
 		});
 		await expect(stickers.pick("嗯", [])).rejects.toThrow();
 	});
@@ -85,5 +105,14 @@ describe("stickers", () => {
 	it("bad random", async () => {
 		const { stickers } = setup(0.9, "happy", () => 1);
 		await expect(stickers.pick("嗯", [])).rejects.toThrow(RangeError);
+	});
+
+	it("recognizes a sticker once", async () => {
+		const { stickers } = setup(0.9, "happy");
+		const looked: string[] = [];
+		const look = async () => (looked.push("look"), "一只举牌的猫");
+		expect(await stickers.recognize("u1", look)).toBe("一只举牌的猫");
+		expect(await stickers.recognize("u1", look)).toBe("一只举牌的猫");
+		expect(looked).toHaveLength(1);
 	});
 });

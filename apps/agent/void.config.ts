@@ -11,9 +11,11 @@ export default defineConfig({
 		preview_urls: false,
 		routes: [{ pattern: "agent.you-find.me", custom_domain: true }],
 		analytics: { binding: "ANALYTICS_SQL", remote: true },
+		images: { binding: "IMAGES" },
 		observability: {
 			logs: { enabled: true, invocation_logs: true },
 			traces: { enabled: true },
+			issues: { enabled: true },
 		},
 	},
 });

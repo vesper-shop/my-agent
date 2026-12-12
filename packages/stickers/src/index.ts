@@ -33,16 +33,18 @@ export interface StickersOptions {
 	random: () => number;
 	decide: Decide | null;
 	store: { load(): StickerState | null; save(state: StickerState): void };
+	seen: { get(key: string): string | null; put(key: string, text: string): void };
 }
 
 export interface Stickers {
 	pick(text: string, recent: string[]): Promise<string | null>;
+	recognize(key: string, look: () => Promise<string>): Promise<string>;
 }
 
 const COOLDOWN = 4;
 const SEND_THRESHOLD = 0.4;
 
-export function createStickers({ random, decide, store }: StickersOptions): Stickers {
+export function createStickers({ random, decide, store, seen }: StickersOptions): Stickers {
 	const { categories, packs } = v.parse(Catalog, catalog);
 	const pools = new Map<string, Sticker[]>();
 	for (const pack of packs)
@@ -79,6 +81,13 @@ export function createStickers({ random, decide, store }: StickersOptions): Stic
 	let last = saved === null ? null : saved.last;
 
 	return {
+		async recognize(key, look) {
+			const known = seen.get(key);
+			if (known !== null) return known;
+			const text = await look();
+			seen.put(key, text);
+			return text;
+		},
 		async pick(text, recent) {
 			since += 1;
 			store.save({ since, last });

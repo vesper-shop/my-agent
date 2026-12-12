@@ -34,7 +34,12 @@ export type ChannelAddress = v.InferOutput<typeof ChannelAddress>;
 const Attachment = v.variant("kind", [
 	v.object({ kind: v.literal("image"), ref: v.string() }),
 	v.object({ kind: v.literal("frame"), ref: v.string(), what: v.picklist(["animation", "video"]) }),
-	v.object({ kind: v.literal("sticker"), emoji: v.nullable(v.string()) }),
+	v.object({
+		kind: v.literal("sticker"),
+		emoji: v.nullable(v.string()),
+		ref: v.nullable(v.string()),
+		key: v.string(),
+	}),
 	v.object({
 		kind: v.literal("unreadable"),
 		what: v.picklist([

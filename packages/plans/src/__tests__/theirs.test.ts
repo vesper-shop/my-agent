@@ -57,10 +57,10 @@ describe("his", () => {
 	it("finish", async () => {
 		const { agenda, tool, woken } = setup(null);
 		await tool("track").execute({ what: "考试", at: new Date(START + 3 * DAY).toISOString() });
-		expect(agenda.prompt()).toContain("考试");
+		expect(agenda.brief()).toContain("考试");
 		expect(await tool("finish").execute({ id: 1 })).toBe("1 finished");
 		expect(woken.at(-1)).toBeNull();
-		expect(agenda.prompt()).toContain("（一周内没有）");
+		expect(agenda.brief()).toContain("（一周内没有）");
 	});
 
 	it("rejects what is over", async () => {
@@ -73,21 +73,23 @@ describe("his", () => {
 	it("weigh", async () => {
 		const { agenda } = setup(mentions(0.9, 0.1));
 		await agenda.weigh("周五交 cw");
-		expect(agenda.prompt()).toContain("用 track 记下");
-		expect(agenda.prompt()).not.toContain("follow_up");
+		const told = agenda.brief();
+		expect(told).toContain("用 track 记下");
+		expect(told).not.toContain("follow_up");
+		expect(agenda.brief()).not.toContain("记下");
 		const worried = setup(mentions(0.1, 0.9)).agenda;
 		await worried.weigh("跟室友吵架了");
-		expect(worried.prompt()).toContain("用 follow_up 记下");
+		expect(worried.brief()).toContain("用 follow_up 记下");
 		const quiet = setup(mentions(0.1, 0.1)).agenda;
 		await quiet.weigh("晚安");
-		expect(quiet.prompt()).not.toContain("记下");
+		expect(quiet.brief()).not.toContain("记下");
 	});
 
 	it("follows up a day later", async () => {
 		const { agenda, tool, woken, set } = setup(null);
 		await tool("follow_up").execute({ what: "和室友吵架了" });
 		expect(woken.at(-1)).toBe(START + DAY);
-		expect(agenda.prompt()).toContain("惦记着：和室友吵架了");
+		expect(agenda.brief()).toContain("惦记着：和室友吵架了");
 		set(START + DAY);
 		expect(await agenda.due()).toContain("和室友吵架了：ta昨天说起的");
 		expect(woken.at(-1)).toBeNull();

@@ -44,6 +44,7 @@ export interface SocialOptions {
 export interface Social extends Module {
 	mine(origin: string): boolean;
 	open(): string[];
+	posted(): string[];
 }
 
 export function createSocial({
@@ -60,17 +61,19 @@ export function createSocial({
 	picture,
 }: SocialOptions): Social {
 	const ledger = createLedger(sql);
-	const review = createReview(decide, them);
+	const review = createReview(decide, them, ledger.recent);
 	const quota = createQuota(ledger, answering, clock, timezone);
 	const shared = { ledger, review, quota, clock, self, picture };
 	return {
 		name: "social",
 		prompt: null,
+		brief: null,
 		tools: [
 			...only(place, ["direct"], x ? xTools({ ...shared, api: x.api, handle: x.handle }) : []),
 			...only(place, ["direct"], channel ? channelTools({ ...shared, ...channel }) : []),
 		],
 		mine: (origin) => ledger.mine("channel", origin),
+		posted: () => ledger.recent(),
 		open: () => [
 			...(x && quota.free(["post"]) ? [`X（@${x.handle}，用 tweet）`] : []),
 			...(channel && quota.free(["channel"]) ? [`频道 ${channel.name}（用 channel_post）`] : []),

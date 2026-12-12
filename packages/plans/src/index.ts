@@ -14,7 +14,7 @@ export interface PlansOptions {
 
 export interface Plans extends Module {
 	weigh(said: string): Promise<void>;
-	prompt(): string;
+	brief(): string;
 	due(): Promise<string | null>;
 }
 
@@ -29,7 +29,8 @@ export function createPlans({ sql, clock, timezone, theirs, decide, wake }: Plan
 		name: "plans",
 		tools: [...mine.tools, ...agenda.tools],
 		weigh: (said) => agenda.weigh(said),
-		prompt: () => agenda.prompt(),
+		prompt: null,
+		brief: () => agenda.brief(),
 		async due() {
 			const now = clock();
 			const due = [mine.due(now), agenda.due(now)].filter((text) => text !== null);

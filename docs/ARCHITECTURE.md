@@ -41,7 +41,7 @@ packages/
 └── core/          # Tool, Module, Json, Sql, time zones, text checks
 ```
 
-Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools or a prompt section is a `Module`; `pi.ts` mounts them all. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
+Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section or a per-turn `brief` is a `Module`; `pi.ts` mounts them all. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
 
 ## Flow
 
@@ -62,7 +62,8 @@ Every input takes one path: event → `events` → `turn` → tools.
 
 - Webhooks only push a Lifecycle job; one id replaces the pending one.
 - Sources are platform-free feeds (`due`, `read` over a small memo); the Durable Object wraps each in one Lifecycle capability that keeps its keys and `read` job.
-- A turn takes the queued events of one chat as one input, stamped `[#12 2026/12/7周一 20:28]`. Time stays out of the system prompt for caching. At most 24 tool rounds.
+- A turn takes the queued events of one chat as one input, stamped `[#12 2026/12/7周一 20:28]`. At most 24 tool rounds.
+- The system prompt stays stable for the prefix cache; per-turn content (persona state, every module's `brief`) heads the input as `<state>…</state>`. Compaction starts at ~32k tokens and blocks at 48k.
 - Events carry their chat; notices, plans and mail belong to home, the latest direct chat. `send`, stickers, `react` and `unsend` go only to the chat the turn began in. A message from that chat steers the running turn; another chat's waits.
 - Places are kept apart: a direct chat may `send`, post and use X; a group or a channel post's comments may only `send`.
 - Two clocks: hers runs her day, diary, plans and posts; theirs (`people.json`) runs their usual hours, agenda and stamps.
@@ -74,7 +75,8 @@ Every input takes one path: event → `events` → `turn` → tools.
 ## Channels
 
 - Telegram groups: a group in `OWNERS` is its own relationship; elsewhere only an `OWNERS` sender's addressed messages count. Bots are dropped. Feishu: direct chats only.
-- Images read as `（发来一张图片：…）`, voice and files as unhearable, spoilers as `<spoiler>…</spoiler>`.
+- In groups the owner's own messages read as `ta：…`, everyone else's with their names.
+- Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`); `look` gets a JPEG ≤ 1024 px from `IMAGES`. Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.
 - Owner commands: `/status` and `/help` from a Telegram user in `OWNERS` become an `InboundCommand`; ingress answers it at once (`Companion.status()`), outside the queue, the model and the transcript. Anyone else's `/…` is an ordinary message. The command menu is registered for those users' chats only.
 
 ## Storage

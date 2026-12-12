@@ -6,6 +6,7 @@ export type Place = "post" | "channel";
 export interface Draft {
 	place: Place;
 	text: string;
+	own: boolean;
 }
 
 export type Review = (draft: Draft) => Promise<string | null>;
@@ -64,12 +65,23 @@ const CHECKS: Record<string, Check> = {
 		fails: (p) => p >= 0.5,
 		reason: "it reads like a commentator",
 	},
+	repeat: {
+		question:
+			"Does `draft` tell the same kind of story as one of the posts in `before`: the same scene, the same food, weather or feeling, or the same turn of events, even in other words?",
+		fails: (p) => p >= 0.5,
+		reason: "it repeats what you posted lately; write about something else, in another way",
+	},
 };
 
-export function createReview(decide: Decide | null, them: () => Promise<string[]>): Review {
-	return async ({ place, text }) => {
+export function createReview(
+	decide: Decide | null,
+	them: () => Promise<string[]>,
+	recent: () => string[],
+): Review {
+	return async ({ place, text, own }) => {
 		if (decide === null) return "nobody can review it right now";
-		const checks = Object.entries(CHECKS);
+		const before = own ? recent() : [];
+		const checks = Object.entries(CHECKS).filter(([key]) => key !== "repeat" || before.length > 0);
 		const questions: Questions = Object.fromEntries(
 			checks.map(([key, check]) => [key, { type: "noul", instructions: check.question }]),
 		);
@@ -82,6 +94,7 @@ export function createReview(decide: Decide | null, them: () => Promise<string[]
 					draft: text,
 					them: (await them()).join("\n"),
 					where: PLACES[place],
+					before: before.map((b) => `- ${b}`).join("\n"),
 				},
 				questions,
 			),

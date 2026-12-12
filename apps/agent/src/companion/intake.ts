@@ -17,11 +17,13 @@ export interface IntakeOptions {
 	persona: Persona;
 	recent: () => string[];
 	look: (name: ChannelName, ref: string) => Promise<string>;
+	sticker: (name: ChannelName, ref: string, key: string) => Promise<string>;
 	links: (text: string) => Promise<string[]>;
 	delay: () => number;
 	wake: (delay: number) => Promise<void>;
 	tick: () => Promise<void>;
 	mine: (origin: string) => boolean;
+	weigh: (id: string, said: string) => Promise<void>;
 	perceive: (id: string, heard: Heard) => Promise<void>;
 }
 
@@ -33,13 +35,18 @@ export function createIntake(options: IntakeOptions) {
 				return conversation.mark(message);
 			const { attachment } = message.kind === "reaction" ? { attachment: null } : message;
 			const seen =
-				look && attachment && (attachment.kind === "image" || attachment.kind === "frame")
-					? await options.look(message.channel, attachment.ref)
-					: null;
+				!look || attachment === null
+					? null
+					: attachment.kind === "image" || attachment.kind === "frame"
+						? await options.look(message.channel, attachment.ref)
+						: attachment.kind === "sticker" && attachment.ref !== null
+							? await options.sticker(message.channel, attachment.ref, attachment.key)
+							: null;
 			const linked = look && message.kind !== "reaction" ? await options.links(message.text) : [];
 			const event = conversation.receive(message, seen, linked);
 			if (event === null) return;
 			events.push(event);
+			if (message.kind === "text" && message.direct) await options.weigh(event.id, event.text);
 			await persona.observe({ kind: "user", text: event.text });
 			await options.perceive(event.id, {
 				text: event.text,

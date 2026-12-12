@@ -16,6 +16,7 @@ const CLEAN: Record<string, number> = {
 	intimate: 0.1,
 	voice: 0.9,
 	pundit: 0.1,
+	repeat: 0.1,
 };
 
 function judge(scores: Record<string, number>, states: State[]): Decide {
@@ -202,6 +203,22 @@ describe("review", () => {
 		expect(calls).toEqual([]);
 	});
 
+	it("holds what repeats her recent posts", async () => {
+		const states: State[] = [];
+		const { social, tweet, run, tick, ask } = setup(judge({ repeat: 0.8 }, states), null);
+		expect(await tweet("下雨天一个人去吃面，老板多给了一勺猪油渣")).toContain("posted");
+		expect(states[0]).toMatchObject({ before: "" });
+		tick(25 * HOUR);
+		expect(await tweet("今天下雨，去喝了碗热汤")).toContain("repeats what you posted lately");
+		expect(states[1]).toMatchObject({ before: "- 下雨天一个人去吃面，老板多给了一勺猪油渣" });
+		ask(true);
+		expect(await run("channel_post", { text: "你让我发的那碗面" })).toBe("posted in the channel");
+		expect(social.posted()).toEqual([
+			"你让我发的那碗面",
+			"下雨天一个人去吃面，老板多给了一勺猪油渣",
+		]);
+	});
+
 	it("asks only about the draft", async () => {
 		const states: State[] = [];
 		const { tweet } = setup(judge({}, states), null);
@@ -265,6 +282,7 @@ describe("ledger", () => {
 			{ name: "kind" },
 			{ name: "at" },
 			{ name: "requested" },
+			{ name: "text" },
 		]);
 		expect(sql.exec("SELECT id, kind FROM social_acts").toArray()).toEqual([
 			{ id: "1", kind: "post" },

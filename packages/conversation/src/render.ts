@@ -52,11 +52,15 @@ export function said(message: InboundMessage, { quoted, seen, linked, comment }:
 				: `（发来${MOVING[attachment.what]}，你只看得到其中一帧：${seen}）`,
 		);
 	if (attachment && attachment.kind === "sticker")
-		parts.push(`（发来一个表情包${attachment.emoji ? `：${attachment.emoji}` : ""}）`);
+		parts.push(
+			`（发来一个表情包${attachment.emoji ? `：${attachment.emoji}` : ""}${seen === null ? "" : `，画的是${seen}`}）`,
+		);
 	if (attachment && attachment.kind === "unreadable")
 		parts.push(`（发来${UNREADABLE[attachment.what]}）`);
 	if (message.text) parts.push(message.text);
 	parts.push(...linked);
 	const said = parts.join("\n");
-	return message.from === null ? said : `${message.from}：${said}`;
+	const who =
+		message.from !== null ? message.from : message.direct || message.kind === "post" ? null : "ta";
+	return who === null ? said : `${who}：${said}`;
 }

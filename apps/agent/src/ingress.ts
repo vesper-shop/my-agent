@@ -23,6 +23,10 @@ export async function deliver(message: InboundMessage | InboundCommand): Promise
 	const chat = message.kind === "reaction" ? null : `${message.channel}:${message.address.chatId}`;
 	const addressed = message.kind === "reaction" || message.addressed;
 	const principal = (chat && env.OWNERS[chat]) || (addressed && env.OWNERS[sender]);
-	if (principal) waitUntil(Companion.get(principal).receive(message));
+	const delivered =
+		message.kind !== "reaction" && env.OWNERS[sender] === principal
+			? { ...message, from: null }
+			: message;
+	if (principal) waitUntil(Companion.get(principal).receive(delivered));
 	else console.warn("Ignored message from a sender not in OWNERS", sender);
 }

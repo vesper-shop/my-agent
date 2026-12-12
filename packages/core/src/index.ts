@@ -27,6 +27,7 @@ export interface Module {
 	name: string;
 	tools: Tool[];
 	prompt: (() => string | Promise<string>) | null;
+	brief: (() => string) | null;
 }
 
 export interface Tool {

@@ -41,11 +41,15 @@ export function xTools({
 				if (spent) return declined("posted", spent);
 				const image = shown === null ? null : picture(shown);
 				if (shown !== null && image === null) return declined("posted", missing(shown));
-				const held = await review({ place: "post", text });
+				const held = await review({
+					place: "post",
+					text,
+					own: !requested,
+				});
 				if (held) return declined("posted", `${held}. Let it go, or say it differently`);
 				const { id, refused: no } = await api.post({ text, image });
 				if (id === null) return turnedDown("posted", no);
-				ledger.record("post", id, now, requested);
+				ledger.record("post", id, now, requested, text);
 				return `posted https://x.com/${handle}/status/${id}`;
 			},
 		),

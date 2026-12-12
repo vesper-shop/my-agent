@@ -19,8 +19,8 @@ import {
 	failuresExtension,
 	gesturesExtension,
 	moduleExtension,
+	brief,
 	personaExtension,
-	stateExtension,
 } from "#companion/pi";
 import { chunk, serve } from "./serve";
 
@@ -36,6 +36,7 @@ function memory(noted: string[]): Module {
 			}),
 		],
 		prompt: async () => "## 你给自己记的事\n- 明天问面试",
+		brief: () => "## 想起来的事\n- 猫叫豆豆",
 	};
 }
 
@@ -68,7 +69,6 @@ describe("pi extensions", () => {
 				unsend: async () => `unsent ${++unsent}`,
 			}),
 		);
-		registry.install(stateExtension(persona));
 		faux.setResponses([
 			(transcript) => {
 				prompts.push(JSON.stringify(transcript.messages));
@@ -93,7 +93,8 @@ describe("pi extensions", () => {
 		const root = await harness.root(context, {
 			agent: { model: { provider: model.provider, modelId: model.id } },
 		});
-		const submission = await root.submit({ type: "input", content: "在吗" }, context);
+		const content = `${await brief(persona, [memory(noted)])}\n在吗`;
+		const submission = await root.submit({ type: "input", content }, context);
 		expect(await submission.wait(context)).toMatchObject({ status: "done" });
 		await harness.close(context);
 
@@ -107,6 +108,7 @@ describe("pi extensions", () => {
 		expect(prompt).not.toContain("表情包");
 		expect(prompt).toContain("## 对方");
 		expect(prompt.indexOf("## 对方")).toBeGreaterThan(prompt.indexOf("明天问面试"));
+		expect(prompt).toMatch(/"content":"<state>\\n[^"]*## 对方[^"]*猫叫豆豆\\n<\/state>\\n在吗"/);
 	});
 
 	it.each([
@@ -268,7 +270,7 @@ describe("pi extensions", () => {
 			personaExtension(persona, { replying: () => false, settle: () => void settled.push(true) }),
 		);
 		registry.install(failuresExtension);
-		registry.install(moduleExtension({ name: "bare", tools: [], prompt: null }));
+		registry.install(moduleExtension({ name: "bare", tools: [], prompt: null, brief: null }));
 		const { models, model } = openAiCompatible(`${base}/v1`);
 		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
 		const root = await harness.root(context, {

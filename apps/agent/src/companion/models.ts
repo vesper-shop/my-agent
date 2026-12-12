@@ -4,6 +4,7 @@ import { createModels, createProvider, type MutableModels } from "@earendil-work
 import { ofetch } from "ofetch";
 import * as v from "valibot";
 
+const SIGHT = 1024;
 const LOOK =
 	"用一两句中文客观描述这张图：画面里有什么、上面的文字、整体氛围。只描述，不评论，不猜拍摄者的心情。";
 
@@ -58,6 +59,21 @@ export function gateway({ url, token }: Gateway, route: "companion" | "look"): M
 
 export function openAiCompatible(baseUrl: string): ModelSetup {
 	return compatible("local", false, async () => ({ apiKey: "none", baseUrl }));
+}
+
+export async function sight(
+	images: Pick<ImagesBinding, "input">,
+	image: Blob,
+): Promise<ImageContent> {
+	const seen = await images
+		.input(image.stream())
+		.transform({ width: SIGHT, height: SIGHT, fit: "scale-down" })
+		.output({ format: "image/jpeg", background: "#ffffff" });
+	return {
+		type: "image",
+		data: await new Response(seen.image({ encoding: "base64" })).text(),
+		mimeType: seen.contentType(),
+	};
 }
 
 export async function describe(setup: ModelSetup, image: ImageContent): Promise<string> {

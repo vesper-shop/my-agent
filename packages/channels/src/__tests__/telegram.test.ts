@@ -106,22 +106,29 @@ describe("telegram", () => {
 	});
 
 	it("sticker", async () => {
-		const sticker = message({
-			...dm,
-			text: undefined,
-			sticker: {
-				file_id: "s",
-				file_unique_id: "s",
-				type: "regular",
-				width: 512,
-				height: 512,
-				is_animated: false,
-				is_video: false,
-				emoji: "😂",
-			},
-		});
-		expect(await receive(sticker)).toMatchObject([
-			{ text: "", attachment: { kind: "sticker", emoji: "😂" } },
+		const thumbnail = { file_id: "t", file_unique_id: "t", width: 128, height: 128 };
+		const sticker = (is_animated: boolean, is_video: boolean, thumbed: boolean) =>
+			message({
+				...dm,
+				text: undefined,
+				sticker: {
+					file_id: "s",
+					file_unique_id: "k",
+					type: "regular",
+					width: 512,
+					height: 512,
+					is_animated,
+					is_video,
+					emoji: "😂",
+					...(thumbed ? { thumbnail } : {}),
+				},
+			});
+		expect(await receive(sticker(false, false, true))).toMatchObject([
+			{ text: "", attachment: { kind: "sticker", emoji: "😂", ref: "s", key: "k" } },
+		]);
+		expect(await receive(sticker(true, false, true))).toMatchObject([{ attachment: { ref: "t" } }]);
+		expect(await receive(sticker(false, true, false))).toMatchObject([
+			{ attachment: { ref: null } },
 		]);
 	});
 

@@ -21,6 +21,7 @@ export interface Memory extends Module {
 	recall(cue: string): Promise<void>;
 	weigh(cue: string): Promise<void>;
 	prompt(): Promise<string>;
+	brief(): string;
 	them(): Promise<string[]>;
 	nightly(): Promise<string | null>;
 	reminisce(): Diary | null;
@@ -41,6 +42,7 @@ export function createMemory(options: MemoryOptions): Memory {
 		recall: lasting.recall,
 		weigh: lasting.weigh,
 		prompt: lasting.prompt,
+		brief: lasting.brief,
 		them: lasting.them,
 		async nightly() {
 			const { days, week } = await diary.nightly();

@@ -43,15 +43,15 @@ const blocks: {
 describe("life", () => {
 	it("plan and prompt", async () => {
 		const { life, tool, at } = setup([0, 0.9, 0, 0.9, 0, 0.9]);
-		expect(life.prompt()).toContain("今天还没有安排");
+		expect(life.brief()).toContain("今天还没有安排");
 		expect(await tool("plan_day").execute({ blocks })).toBe("planned 3 things for 2026-12-01");
 		at("15:00", 0);
-		expect(life.prompt()).toContain("现在：14:00–16:00 画分镜（图书馆，偶尔看手机）");
-		expect(life.prompt()).toContain("接下来：18:00–19:00 散步（河边）");
+		expect(life.brief()).toContain("现在：14:00–16:00 画分镜（图书馆，偶尔看手机）");
+		expect(life.brief()).toContain("接下来：18:00–19:00 散步（河边）");
 		at("13:00", 0);
-		expect(life.prompt()).toContain("现在：空闲");
+		expect(life.brief()).toContain("现在：空闲");
 		at("17:50", 0);
-		expect(life.prompt()).toContain("10 分钟后要去散步");
+		expect(life.brief()).toContain("10 分钟后要去散步");
 	});
 
 	it("delay", async () => {
@@ -97,7 +97,7 @@ describe("life", () => {
 		expect(surprise).not.toContain("不用 send");
 		expect(life.happen()).toBeNull();
 		await tool("note_day").execute({ text: "橘猫跟着我进了图书馆" });
-		expect(life.prompt()).toContain("15:00 橘猫跟着我进了图书馆");
+		expect(life.brief()).toContain("15:00 橘猫跟着我进了图书馆");
 	});
 
 	it("plans the day once it starts", async () => {

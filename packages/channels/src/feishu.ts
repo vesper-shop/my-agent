@@ -204,7 +204,11 @@ function content(
 			text: "",
 			attachment: { kind: "image", ref: `${messageId}/${v.parse(ImageContent, raw).image_key}` },
 		};
-	if (type === "sticker") return { text: "", attachment: { kind: "sticker", emoji: null } };
+	if (type === "sticker")
+		return {
+			text: "",
+			attachment: { kind: "sticker", emoji: null, ref: null, key: messageId },
+		};
 	if (type === "post") {
 		const post = v.parse(PostContent, raw);
 		const nodes = post.content.flat();
