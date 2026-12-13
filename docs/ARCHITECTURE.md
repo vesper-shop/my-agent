@@ -6,7 +6,7 @@
 
 ```text
 apps/agent/                  # Void app on a Worker: wiring only
-├── routes/                  # /health, /webhooks/{telegram,feishu}, /x/{login,callback}
+├── routes/                  # /health, /webhooks/{telegram,feishu}, /x/{login,callback}, /api/presence
 ├── email/inbox.ts           # Mail → principal → Companion
 ├── durable-objects/
 │   └── companion.ts         # One Companion per principal: modules, jobs, the turn
@@ -37,11 +37,12 @@ packages/
 ├── rice/          # Usage meters and hunger
 ├── stickers/      # Jev picks whether and which
 ├── draw/          # Numbered pictures she can show or attach to posts
-├── journal/       # Their recent Vesper entries, direct chats only
+├── journal/       # Their recent journal entries, direct chats only
+├── vesper/        # Vesper API client: entries, and whose token it is
 └── core/          # Tool, Module, Json, Sql, time zones, text checks
 ```
 
-Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section or a per-turn `brief` is a `Module`; `pi.ts` mounts them all. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
+Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section, a per-turn `brief` or an outward `presence` is a `Module`; `pi.ts` mounts them all. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
 
 ## Flow
 
@@ -80,6 +81,12 @@ Every input takes one path: event → `events` → `turn` → tools.
 - In groups the owner's own messages read as `ta：…`, everyone else's with their names.
 - Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`); `look` gets a JPEG ≤ 1024 px from `IMAGES`. Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.
 - Owner commands: `/status` and `/help` from a Telegram user in `OWNERS` become an `InboundCommand`; ingress answers it at once (`Companion.status()`), outside the queue, the model and the transcript. Anyone else's `/…` is an ordinary message. The command menu is registered for those users' chats only.
+
+## Presence API
+
+Routes under `/api` share `routes/api/_middleware.ts`: it takes a Bearer token, asks Vesper (`VESPER_API_BASE`) whose it is, and lets it through only when that holder is the `owner` of a workspace that `OWNERS` maps as `vesper:<workspace id>`; the principal goes on to the route as `c.get("principal")`. Anything else is 401. Clients sign in at Vesper with OAuth 2.1 (PKCE) or use a personal token.
+
+`GET /api/presence` returns her outward state as JSON for clients that show her, such as a desktop pet. The persona gives `name`, `alertness`, `tiredness`, `sleepUntil`, `mood` (PAD plus its octant word and strength), `emotions` (kind and intensity, strongest first, no causes), `stress`, `drives`, `relationship` (stage, intimacy, trust), `tendency` and `mode`; each module with a `presence` adds its own key (`life.doing`: the block she is in, or `null`); the Companion adds `replying`. Words, memory, mail, plans and traits stay private. Clients poll; there is no push.
 
 ## Storage
 

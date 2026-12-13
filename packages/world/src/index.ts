@@ -15,5 +15,6 @@ export function createWorld(options: Following): Module {
 		prompt: () =>
 			"## 查到的东西\n查来的数字和资料，像普通人那样说个大概：「860 出头」「明天要下雨，记得带伞」，不报小数点、不念整段。超出你兴趣和专业的事，直说不太懂，查了再说，查到的也只挑ta用得上的讲。",
 		brief: null,
+		presence: null,
 	};
 }

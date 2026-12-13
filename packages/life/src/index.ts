@@ -1,4 +1,4 @@
-import { MINUTE, minutesOf, zone, type Module, type Sql } from "@my-agent/core";
+import { MINUTE, minutesOf, zone, type Json, type Module, type Sql } from "@my-agent/core";
 import { createStore, line, thread } from "./store";
 import { lifeTools } from "./tools";
 
@@ -10,6 +10,7 @@ export interface LifeOptions {
 }
 
 export interface Life extends Module {
+	presence(): Json;
 	prompt(): string;
 	brief(): string;
 	due(): boolean;
@@ -29,14 +30,24 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 	const { blocks, moments, ongoing, ago } = store;
 	const local = zone(timezone);
 	const tools = lifeTools(store, clock, timezone, random);
+	const block = () => {
+		const at = local.minutes(clock());
+		return blocks("day = ?", local.day(clock())).find(
+			(r) => minutesOf(r.start) <= at && at < minutesOf(r.end),
+		);
+	};
 
 	return {
 		name: "life",
+		presence() {
+			const current = block();
+			if (!current) return { doing: null };
+			const { start, end, what, place, phone } = current;
+			return { doing: { start, end, what, place, phone } };
+		},
 		delay(engaged) {
 			const at = local.minutes(clock());
-			const current = blocks("day = ?", local.day(clock())).find(
-				(r) => minutesOf(r.start) <= at && at < minutesOf(r.end),
-			);
+			const current = block();
 			if (!current || current.phone === "free" || (engaged && current.phone === "glance")) return 0;
 			const [min, max] = current.phone === "glance" ? GLANCE : AWAY;
 			return Math.min(minutesOf(current.end) - at, min + random() * (max - min)) * MINUTE;
@@ -56,7 +67,7 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 			const day = local.day(now);
 			const today = blocks("day = ?", day);
 			const happened = moments(day);
-			const current = today.find((r) => minutesOf(r.start) <= at && at < minutesOf(r.end));
+			const current = block();
 			const upcoming = today.find((r) => minutesOf(r.start) > at);
 			const leaving = upcoming && minutesOf(upcoming.start) - at <= LEAVING ? upcoming : null;
 			return [

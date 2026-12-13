@@ -32,6 +32,7 @@ beforeAll(async () => {
 			[`telegram:${CHANNEL}`]: "e2e",
 			[`telegram:${GROUP}`]: "e2e",
 			"feishu:ou_e2e": "e2e",
+			"vesper:ws_e2e": "e2e",
 		}),
 		TELEGRAM_BOT_TOKEN: "e2e-token",
 		TELEGRAM_WEBHOOK_SECRET: TELEGRAM_SECRET,
@@ -458,6 +459,28 @@ describe("routes", () => {
 		const response = await fetch(`${dev.url}/health`);
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ ok: true });
+	});
+
+	it("presence needs a Vesper token of an owner", async () => {
+		const as = (token: string) =>
+			fetch(`${dev.url}/api/presence`, { headers: { authorization: `Bearer ${token}` } });
+		expect((await fetch(`${dev.url}/api/presence`)).status).toBe(401);
+		expect((await as("vsp_wrong")).status).toBe(401);
+		expect((await as("vsp_stranger")).status).toBe(401);
+		expect((await as("vsp_member")).status).toBe(401);
+		const response = await as("vsp_owner");
+		expect(response.status).toBe(200);
+		const shown = await response.json();
+		expect(shown).toHaveProperty("life.doing");
+		expect(shown).toMatchObject({
+			name: expect.any(String),
+			alertness: expect.any(String),
+			mood: { word: expect.any(String) },
+			emotions: expect.any(Array),
+			drives: { connection: expect.any(Number) },
+			relationship: { stage: expect.any(String) },
+			replying: expect.any(Boolean),
+		});
 	});
 
 	it("x login only for owners", async () => {

@@ -25,12 +25,13 @@ import { createConversation } from "@my-agent/conversation";
 import { createEvents } from "@my-agent/events";
 import { jev } from "@my-agent/decide";
 import { createMemory, createNowledge } from "@my-agent/memory";
-import { zone } from "@my-agent/core";
+import { presence, zone } from "@my-agent/core";
 import { createPersona, type Room, type Stored } from "@my-agent/persona";
 import { createRice } from "@my-agent/rice";
 import { createStickers, StickerState } from "@my-agent/stickers";
 import { createDraw } from "@my-agent/draw";
-import { createJournal, createVesper } from "@my-agent/journal";
+import { createJournal } from "@my-agent/journal";
+import { createVesper } from "@my-agent/vesper";
 import { createLife } from "@my-agent/life";
 import { createPlans } from "@my-agent/plans";
 import { createTriage, Mail, type Delivered } from "@my-agent/triage";
@@ -447,6 +448,14 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			`状态：${awake ? "醒着" : "睡着"}${busy ? "，正在回复" : ""}`,
 			`待办任务：${jobs.length}${next ? `，下一个 ${next.fn} 于 ${zone(this.persona.theirs).stamp(next.time)}` : ""}`,
 		].join("\n");
+	}
+
+	async presence() {
+		return {
+			...(await this.persona.presence()),
+			...presence(this.modules),
+			replying: await this.harness.session().busy(),
+		};
 	}
 
 	async receive(message: InboundMessage) {

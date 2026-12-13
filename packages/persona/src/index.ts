@@ -12,3 +12,4 @@ export type {
 export { parseCharacter, type Character } from "./character";
 export type { Snapshot, Stored } from "./engine";
 export type { GenerationPolicy } from "./expression";
+export type { Presence } from "./presence";

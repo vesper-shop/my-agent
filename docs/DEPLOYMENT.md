@@ -23,7 +23,7 @@ Declared in `apps/agent/env.ts`. Local values in `apps/agent/.env` (gitignored);
 | `VESPER_TOKEN` (optional)                                                                          | Their Vesper personal token, scope `entries:read` only; without it, no `their_journal` |
 | `TELEGRAM_API_ROOT`, `FEISHU_API_BASE`, `MODEL_API_BASE`, `REPLY_PACING`                           | Defaults; e2e points them at mocks and turns pacing off                                |
 
-A channel without its keys answers 404. A group or channel id in `OWNERS` makes it its own relationship. `character.md`, `follow.json`, `social.json` and the sticker catalog are bundled at build time.
+`OWNERS` may also map `vesper:<workspace id>` to a principal: a Vesper token of that workspace's owner may then use `/api/*`. A channel without its keys answers 404. A group or channel id in `OWNERS` makes it its own relationship. `character.md`, `follow.json`, `social.json` and the sticker catalog are bundled at build time.
 
 ## X
 

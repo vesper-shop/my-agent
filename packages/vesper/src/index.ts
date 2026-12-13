@@ -7,8 +7,14 @@ export interface Entry {
 	body: string;
 }
 
+export interface Holder {
+	workspace: string;
+	role: "owner" | "editor" | "viewer";
+}
+
 export interface Vesper {
 	since(day: string): Promise<Entry[]>;
+	holder(): Promise<Holder | null>;
 }
 
 const Documents = v.object({
@@ -18,6 +24,10 @@ const Documents = v.object({
 			body: v.string(),
 		}),
 	),
+});
+const Workspace = v.object({
+	workspace: v.object({ id: v.string() }),
+	role: v.picklist(["owner", "editor", "viewer"]),
 });
 
 export function createVesper({ base, token }: { base: string; token: string }): Vesper {
@@ -33,6 +43,13 @@ export function createVesper({ base, token }: { base: string; token: string }): 
 				await api("/api/entries/documents", { query: { fromDate: day } }),
 			);
 			return documents.map(({ meta, body }) => ({ ...meta, body }));
+		},
+		async holder() {
+			const response = await api.raw("/api/workspace", { ignoreResponseError: true });
+			if (response.status === 401 || response.status === 403) return null;
+			if (!response.ok) throw new Error(`Vesper answered ${response.status} for /api/workspace`);
+			const { workspace, role } = v.parse(Workspace, response._data);
+			return { workspace: workspace.id, role };
 		},
 	};
 }

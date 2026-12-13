@@ -40,8 +40,10 @@
 		"@my-agent/social": "workspace:*",
 		"@my-agent/stickers": "workspace:*",
 		"@my-agent/triage": "workspace:*",
+		"@my-agent/vesper": "workspace:*",
 		"@my-agent/world": "workspace:*",
 		"agents": "0.36.0",
+		"hono": "4.13.24",
 		"ofetch": "1.5.1",
 		"valibot": "1.6.0"
 	},

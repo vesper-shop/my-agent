@@ -8,7 +8,6 @@
 	},
 	"dependencies": {
 		"@my-agent/core": "workspace:*",
-		"ofetch": "1.5.1",
 		"valibot": "1.6.0"
 	}
 }

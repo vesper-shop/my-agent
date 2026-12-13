@@ -28,6 +28,13 @@ export interface Module {
 	tools: Tool[];
 	prompt: (() => string | Promise<string>) | null;
 	brief: (() => string) | null;
+	presence: (() => Json) | null;
+}
+
+export function presence(modules: Module[]): Record<string, Json> {
+	return Object.fromEntries(
+		modules.flatMap((m) => (m.presence === null ? [] : [[m.name, m.presence()]])),
+	);
 }
 
 export const To = v.pipe(

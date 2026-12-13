@@ -1,11 +1,13 @@
 import { clip, DAY, tool, untrusted, zone, type Module } from "@my-agent/core";
 import * as v from "valibot";
-import type { Vesper } from "./vesper";
-
-export { createVesper, type Entry, type Vesper } from "./vesper";
+export interface Entry {
+	occurred: string;
+	tags: string[];
+	body: string;
+}
 
 export interface JournalOptions {
-	vesper: Vesper;
+	vesper: { since(day: string): Promise<Entry[]> };
 	clock: () => number;
 	timezone: string;
 	alone: () => boolean;
@@ -19,6 +21,7 @@ export function createJournal({ vesper, clock, timezone, alone }: JournalOptions
 		name: "journal",
 		prompt: null,
 		brief: null,
+		presence: null,
 		tools: [
 			tool(
 				"their_journal",

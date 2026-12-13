@@ -92,6 +92,32 @@ describe("createPersona", () => {
 		expect(dynamic).not.toMatch(/\d\.\d/);
 	});
 
+	it("presence", async () => {
+		const { persona, tool } = setup();
+		await tool("appraise").execute({
+			cause: "对方考试通过了",
+			fortune: { of: "user", desirability: 0.8 },
+		});
+		await tool("appraise").execute({ cause: "下雨了", desirability: -0.2 });
+		const shown = await persona.presence();
+		expect(shown).toMatchObject({
+			name: "小满",
+			alertness: "awake",
+			sleepUntil: null,
+			relationship: { stage: expect.any(String) },
+			mode: expect.any(String),
+		});
+		expect(shown.emotions[0]).toEqual({ kind: "happyFor", intensity: expect.any(Number) });
+		expect(shown.emotions.map((e) => e.kind)).toContain("distress");
+		expect(shown.emotions.map((e) => e.intensity)).toEqual(
+			shown.emotions.map((e) => e.intensity).toSorted((a, b) => b - a),
+		);
+		expect(Object.keys(shown.emotions[0] ?? {})).not.toContain("cause");
+		expect(shown.mood.word).toEqual(expect.any(String));
+		await tool("zzz").execute({ hours: 2 });
+		expect((await persona.presence()).alertness).toBe("asleep");
+	});
+
 	it("shame vs remorse", async () => {
 		const blunder = { cause: "说错了话", desirability: -0.6 };
 		const own = { agent: "self", praiseworthiness: -0.6 };
