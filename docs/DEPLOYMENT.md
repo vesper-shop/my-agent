@@ -27,7 +27,7 @@ A channel without its keys answers 404. A group or channel id in `OWNERS` makes 
 
 ## X
 
-She posts as the handle `social.json`'s `x` gives her principal, through X API v2 with an OAuth 2.0 user token. In the developer console: Web App (confidential client), Read and write, callback `https://agent.you-find.me/x/callback`. Put the client id and secret with `void secret put`, open `https://agent.you-find.me/x/login?principal=me` and sign in as her; the callback refuses any other account. The Companion stores and refreshes the tokens; sign in again if the chain breaks. Reading X stays free: FxTwitter, then vxTwitter, then oEmbed.
+She posts as the handle `social.json`'s `x` gives her principal, through X API v2 with an OAuth 2.0 user token. In the developer console: Web App (confidential client), Read and write, callback `https://agent.yiming1234.cn/x/callback`. Put the client id and secret with `void secret put`, open `https://agent.yiming1234.cn/x/login?principal=me` and sign in as her; the callback refuses any other account. The Companion stores and refreshes the tokens; sign in again if the chain breaks. Reading X stays free: FxTwitter, then vxTwitter, then oEmbed.
 
 `social.json`'s `channel` names the Telegram channel she may post in; make the bot its admin with the right to post. Public posts need Jev, so with `MODEL_API_BASE` set (e2e) the publish gate holds everything.
 
@@ -45,7 +45,7 @@ Commit `apps/agent/void.lock.json`; never reorder or delete its migrations.
 
 ```bash
 curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
-  -d url=https://agent.you-find.me/webhooks/telegram \
+  -d url=https://agent.yiming1234.cn/webhooks/telegram \
   -d secret_token=$TELEGRAM_WEBHOOK_SECRET \
   -d 'allowed_updates=["message","message_reaction"]'
 ```
@@ -56,7 +56,7 @@ Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status` and `/help`.
 
 ## Feishu
 
-- Events: `https://agent.you-find.me/webhooks/feishu`, subscribed to `im.message.receive_v1` and `im.message.reaction.created_v1`.
+- Events: `https://agent.yiming1234.cn/webhooks/feishu`, subscribed to `im.message.receive_v1` and `im.message.reaction.created_v1`.
 - Scopes: direct messages, `im:resource`, `im:message.reactions:write_only`, `im:message.reactions:read`, and recalling the bot's messages.
 
 ## Mail

@@ -9,7 +9,10 @@ export default defineConfig({
 		upload_source_maps: true,
 		workers_dev: false,
 		preview_urls: false,
-		routes: [{ pattern: "agent.you-find.me", custom_domain: true }],
+		routes: [
+			{ pattern: "agent.yiming1234.cn", custom_domain: true },
+			{ pattern: "agent.you-find.me", custom_domain: true },
+		],
 		analytics: { binding: "ANALYTICS_SQL", remote: true },
 		images: { binding: "IMAGES" },
 		observability: {
