@@ -25,7 +25,7 @@ apps/agent/                  # Void app on a Worker: wiring only
 packages/
 ├── channels/      # Protocols only: Telegram, Feishu, X API v2
 ├── social/        # Her posts on X and the channel, and the publish gate
-├── conversation/  # Quotes, pacing, unsend, where to reply
+├── conversation/  # Chats and messages: which chat a #n lives in, pacing, quotes, unsend
 ├── events/        # The one queue a turn reads
 ├── decide/        # Jev questions and answer schemas
 ├── triage/        # Jev on outside things: which mail, post or story matters
@@ -64,7 +64,9 @@ Every input takes one path: event → `events` → `turn` → tools.
 - Sources are platform-free feeds (`due`, `read` over a small memo); the Durable Object wraps each in one Lifecycle capability that keeps its keys and `read` job.
 - A turn takes the queued events of one chat as one input, stamped `[#12 2026/12/7周一 20:28]`. At most 24 tool rounds.
 - The system prompt stays stable for the prefix cache; per-turn content (persona state, every module's `brief`) heads the input as `<state>…</state>`. Compaction starts at ~32k tokens and blocks at 48k.
-- Events carry their chat; notices, plans and mail belong to home, the latest direct chat. `send`, stickers, `react` and `unsend` go only to the chat the turn began in. A message from that chat steers the running turn; another chat's waits.
+- Events carry their chat; notices, plans and mail belong to home, the latest direct chat. A message from the turn's chat steers the running turn; another chat's waits.
+- Every chat shares one transcript, so where she speaks follows what she answers, not which chat the turn began in. `send`, `draft`, `show_picture` and `react` name the `#n` they answer; the reply goes to that message's chat, as a reply to it in groups and comments, and as a quote in a direct chat only when newer messages came after it. `to: null` is her speaking up on her own and goes home. A plain-text answer is sent to the newest message the run took in. `unsend` takes back her last message wherever it went.
+- The turn's chat still decides which tools a place allows.
 - Places are kept apart: a direct chat may `send`, post and use X; a group or a channel post's comments may only `send`.
 - Two clocks: hers runs her day, diary, plans and posts; theirs (`people.json`) runs their usual hours, agenda and stamps.
 - Models are AI Gateway dynamic routes: `companion` for turns, `look` to turn images into words; turns, eyes and meters share one gateway descriptor. `draw` runs Workers AI directly.

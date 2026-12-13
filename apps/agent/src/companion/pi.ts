@@ -22,7 +22,7 @@ const piTool = (tool: Tool) =>
 	});
 
 export interface Gestures {
-	react(reaction: Reaction): Promise<void>;
+	react(reaction: Reaction, to: number): Promise<void>;
 	unsend(): Promise<string>;
 }
 
@@ -33,10 +33,17 @@ export function gesturesExtension(gestures: Gestures) {
 			piTool(
 				tool(
 					"react",
-					"React to the user's latest message with an emoji, the way a person taps a reaction: on its own when a reply would be too much, or alongside one.",
-					v.object({ reaction: v.picklist(REACTIONS) }),
-					async ({ reaction }) => {
-						await gestures.react(reaction);
+					"React to a message with an emoji, the way a person taps a reaction: on its own when a reply would be too much, or alongside one.",
+					v.object({
+						reaction: v.picklist(REACTIONS),
+						to: v.pipe(
+							v.number(),
+							v.integer(),
+							v.description("The #n of the message you react to"),
+						),
+					}),
+					async ({ reaction, to }) => {
+						await gestures.react(reaction, to);
 						return "reacted";
 					},
 				),
@@ -86,6 +93,7 @@ export async function brief(persona: Persona, modules: Module[]) {
 
 export interface Run {
 	replying(): boolean;
+	answer(): number | null;
 	settle(): void;
 }
 
@@ -117,7 +125,7 @@ export function personaExtension(persona: Persona, run: Run) {
 						.trim();
 					const silent = async () => (await persona.inspect()).snapshot.turn.bubbles === 0;
 					if (text && run.replying() && (await silent())) {
-						const result = await send.execute({ text });
+						const result = await send.execute({ text, to: run.answer() });
 						if (await silent())
 							return { kind: "continue", continue: `Your answer was not sent: ${result}` };
 					}

@@ -69,7 +69,7 @@ const inGroup = (eventId: string, messageId: string, fields: Partial<InboundText
 		...fields,
 	});
 
-const say = { typingMs: 0, thinkingMs: 0, quote: null };
+const say = { typingMs: 0, thinkingMs: 0, to: null };
 
 describe("conversation", () => {
 	it("chat tag", () => {
@@ -78,24 +78,32 @@ describe("conversation", () => {
 		expect(conversation.receive(inGroup("2", "7", {}), null, [])).toMatchObject({ chat: GROUP });
 	});
 
-	it("turn chat", async () => {
+	it("answered chat", async () => {
 		const { conversation, calls } = setup();
-		conversation.receive(text({}), null, []);
-		conversation.receive(inGroup("2", "7", {}), null, []);
+		const dm = conversation.receive(text({}), null, []);
+		const group = conversation.receive(inGroup("2", "7", {}), null, []);
+		if (!dm || !group || dm.ref === null || group.ref === null) throw new Error("not logged");
 		conversation.begin(DM);
-		await conversation.say({ text: "私聊", ...say });
+		await conversation.say({ text: "群里", ...say, to: group.ref });
 		conversation.begin(GROUP);
-		await conversation.say({ text: "群里", ...say });
+		await conversation.say({ text: "私聊", ...say, to: dm.ref });
+		await conversation.say({ text: "主动", ...say });
 		expect(calls).toEqual([
+			["send", { chatId: "-100", replyTo: "7" }, "群里", "7"],
 			["send", { chatId: "42", replyTo: null }, "私聊", null],
-			["send", { chatId: "-100", replyTo: "7" }, "群里", null],
+			["send", { chatId: "42", replyTo: null }, "主动", null],
 		]);
 	});
 
-	it("no turn", async () => {
+	it("nowhere", async () => {
 		const { conversation } = setup();
-		conversation.receive(text({}), null, []);
-		await expect(conversation.say({ text: "hi", ...say })).rejects.toThrow("No turn has begun");
+		conversation.receive(inGroup("1", "7", {}), null, []);
+		await expect(conversation.say({ text: "hi", ...say })).rejects.toThrow("No direct chat");
+		await expect(conversation.say({ text: "hi", ...say, to: 99 })).rejects.toThrow(
+			"No message #99",
+		);
+		expect(conversation.where(null)).toBeNull();
+		expect(conversation.where(99)).toBeNull();
 	});
 
 	it("home", () => {
@@ -115,72 +123,74 @@ describe("conversation", () => {
 	it("quote", async () => {
 		const { conversation, calls } = setup();
 		const mine = conversation.receive(text({ messageId: "5" }), null, []);
-		if (!mine) throw new Error("not logged");
+		if (!mine || mine.ref === null) throw new Error("not logged");
 		conversation.receive(inGroup("2", "5", { text: "同号" }), null, []);
 		const quoted = conversation.receive(
 			text({ eventId: "3", messageId: "6", quoted: "5" }),
 			null,
 			[],
 		);
-		expect(quoted?.text).toContain("在吗");
-		expect(quoted?.text).not.toContain("同号");
-		conversation.begin(GROUP);
-		await conversation.say({ text: "x", ...say, quote: mine.ref });
-		expect(calls.at(-1)).toEqual(["send", { chatId: "-100", replyTo: "5" }, "x", null]);
-		conversation.begin(DM);
-		await conversation.say({ text: "y", ...say, quote: mine.ref });
-		expect(calls.at(-1)).toEqual(["send", { chatId: "42", replyTo: null }, "y", "5"]);
+		if (!quoted || quoted.ref === null) throw new Error("not logged");
+		expect(quoted.text).toContain("在吗");
+		expect(quoted.text).not.toContain("同号");
+		await conversation.say({ text: "x", ...say, to: mine.ref });
+		await conversation.say({ text: "y", ...say, to: mine.ref });
+		await conversation.say({ text: "z", ...say, to: quoted.ref });
+		expect(calls).toEqual([
+			["send", { chatId: "42", replyTo: "5" }, "x", "5"],
+			["send", { chatId: "42", replyTo: null }, "y", null],
+			["send", { chatId: "42", replyTo: null }, "z", null],
+		]);
 	});
 
 	it("unsend", async () => {
 		const { conversation, calls } = setup();
-		conversation.receive(text({}), null, []);
-		conversation.receive(inGroup("2", "7", {}), null, []);
-		conversation.begin(DM);
-		await conversation.say({ text: "私聊", ...say });
-		conversation.begin(GROUP);
-		await conversation.say({ text: "群里", ...say });
+		const dm = conversation.receive(text({}), null, []);
+		const group = conversation.receive(inGroup("2", "7", {}), null, []);
+		if (!dm || !group) throw new Error("not logged");
+		await conversation.say({ text: "私聊", ...say, to: dm.ref });
+		await conversation.say({ text: "群里", ...say, to: group.ref });
 		conversation.begin(DM);
 		expect(await conversation.unsend()).toBe("unsent");
-		expect(calls.at(-1)).toEqual(["unsend", "42", "500"]);
+		expect(calls.at(-1)).toEqual(["unsend", "-100", "501"]);
 	});
 
 	it("photo", async () => {
 		const { conversation, calls } = setup();
 		conversation.receive(text({}), null, []);
-		conversation.begin(DM);
-		await conversation.photo(new Blob(["jpeg"]), "（画了一张简笔画：猫）");
+		await conversation.photo(new Blob(["jpeg"]), "（画了一张简笔画：猫）", null);
 		expect(calls).toEqual([["photo", { chatId: "42", replyTo: null }, "jpeg"]]);
 		expect(await conversation.unsend()).toBe("unsent");
 		expect(calls.at(-1)).toEqual(["unsend", "42", "p1"]);
 	});
 
-	it("react", async () => {
+	it("sticker", async () => {
 		const { conversation, calls } = setup();
 		conversation.receive(text({}), null, []);
+		const group = conversation.receive(inGroup("2", "7", {}), null, []);
+		if (!group) throw new Error("not logged");
+		await conversation.sticker("s.webp", group.ref);
+		expect(calls).toEqual([["sticker", { chatId: "-100", replyTo: "7" }, "s.webp"]]);
+	});
+
+	it("react", async () => {
+		const { conversation, calls } = setup();
+		const dm = conversation.receive(text({}), null, []);
 		conversation.receive(inGroup("2", "7", {}), null, []);
-		conversation.begin(DM);
+		if (!dm || dm.ref === null) throw new Error("not logged");
+		conversation.begin(GROUP);
 		await conversation.reactTo(GROUP, "7", "heart");
-		await conversation.react("hug");
+		await conversation.react("hug", dm.ref);
+		await expect(conversation.react("hug", 99)).rejects.toThrow("No message #99");
 		expect(calls).toEqual([
 			["react", "-100", "7", "heart"],
 			["react", "42", "1", "hug"],
 		]);
 	});
 
-	it("outside chats", async () => {
-		const { conversation, calls } = setup();
-		conversation.receive(text({}), null, []);
-		conversation.begin("x");
-		await expect(conversation.say({ text: "hi", ...say })).rejects.toThrow("x is not a chat");
-		await expect(conversation.react("hug")).rejects.toThrow("x is not a chat");
-		expect(calls).toEqual([]);
-	});
-
 	it("reaction chat", async () => {
 		const { conversation } = setup();
 		conversation.receive(text({}), null, []);
-		conversation.begin(DM);
 		await conversation.say({ text: "hi", ...say });
 		const reaction = (fields: Partial<InboundReaction>): InboundReaction => ({
 			kind: "reaction",
@@ -216,6 +226,7 @@ describe("conversation", () => {
 		conversation.begin("x");
 		expect(conversation.here()).toBeNull();
 		expect(sql.exec("SELECT count(*) AS n FROM chats").toArray()).toEqual([{ n: 2 }]);
+		expect(conversation.where(null)).toEqual({ direct: true, comment: false });
 	});
 
 	it("migration", async () => {

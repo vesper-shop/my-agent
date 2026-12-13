@@ -7,7 +7,7 @@ function setup(start = shanghai(15)) {
 	let now = start;
 	let stored: Snapshot | null = null;
 	let room: Room = "chat";
-	const said: { text: string; typingMs: number; thinkingMs: number }[] = [];
+	const said: { text: string; typingMs: number; thinkingMs: number; to: number | null }[] = [];
 	const options = {
 		character: SOURCE,
 		theirs: null,
@@ -17,8 +17,9 @@ function setup(start = shanghai(15)) {
 				stored = s;
 			},
 		},
-		say: async (m: { text: string; typingMs: number; thinkingMs: number }) => void said.push(m),
-		room: () => room,
+		say: async (m: { text: string; typingMs: number; thinkingMs: number; to: number | null }) =>
+			void said.push(m),
+		room: (to: number | null) => (to === 404 ? "none" : room),
 		clock: () => now,
 		random: () => 0.1,
 		decide: null,
@@ -119,9 +120,12 @@ describe("createPersona", () => {
 
 	it("send", async () => {
 		const { tool, said } = setup();
-		await tool("send").execute({ text: "在呢" });
-		expect(said).toMatchObject([{ text: "在呢", typingMs: 1500 }]);
+		await tool("send").execute({ text: "在呢", to: null });
+		expect(said).toMatchObject([{ text: "在呢", typingMs: 1500, to: null }]);
 		expect(said[0]?.thinkingMs).toBeGreaterThan(0);
+		await tool("send").execute({ text: "嗯。我在", to: 7 });
+		expect(said.slice(1).map((m) => m.to)).toEqual([7]);
+		await expect(tool("send").execute({ text: "在呢" })).rejects.toThrow("Invalid send arguments");
 	});
 
 	it("pundit", async () => {
@@ -129,6 +133,7 @@ describe("createPersona", () => {
 		expect(
 			await tool("send").execute({
 				text: "alma 玩一周就停，说明新鲜感撑不住；差别在有没有人真拿你当日常",
+				to: null,
 			}),
 		).toContain("not sent");
 		expect(said).toEqual([]);
@@ -137,18 +142,22 @@ describe("createPersona", () => {
 	it("comment", async () => {
 		const { tool, said, enter } = setup();
 		enter("comment");
-		expect(await tool("send").execute({ text: "诶，这不就是在说我吗。那我可得多赖着你一点" })).toBe(
-			"sent",
+		expect(
+			await tool("send").execute({ text: "诶，这不就是在说我吗。那我可得多赖着你一点", to: null }),
+		).toBe("sent");
+		expect(await tool("send").execute({ text: "还有", to: null })).toContain(
+			"already left your comment",
 		);
-		expect(await tool("send").execute({ text: "还有" })).toContain("already left your comment");
 		expect(said.map((m) => m.text)).toEqual(["诶，这不就是在说我吗。那我可得多赖着你一点"]);
 	});
 
 	it("no room", async () => {
 		const { tool, said, enter } = setup();
 		enter("none");
-		expect(await tool("send").execute({ text: "在吗" })).toContain("no chat here");
-		expect(await tool("draft").execute({ text: "一段" })).toContain("no chat here");
+		expect(await tool("send").execute({ text: "在吗", to: null })).toContain("no chat here");
+		expect(await tool("draft").execute({ text: "一段", to: null })).toContain("no chat here");
+		enter("chat");
+		expect(await tool("send").execute({ text: "在吗", to: 404 })).toContain("no message #404");
 		expect(said).toEqual([]);
 	});
 
@@ -156,30 +165,30 @@ describe("createPersona", () => {
 		const { persona, tool, said, tick } = setup();
 		await persona.observe({ kind: "user", text: "在吗" });
 		tick(60_000);
-		await tool("send").execute({ text: "在" });
-		await tool("send").execute({ text: "怎么啦" });
+		await tool("send").execute({ text: "在", to: null });
+		await tool("send").execute({ text: "怎么啦", to: null });
 		expect(said.map((m) => m.thinkingMs)).toEqual([0, expect.any(Number)]);
 		expect(said[1]?.thinkingMs).toBeLessThan(2000);
 	});
 
 	it("typing pace", async () => {
 		const { tool, said } = setup();
-		await tool("send").execute({ text: "今天过得怎么样，有没有好好吃饭" });
+		await tool("send").execute({ text: "今天过得怎么样，有没有好好吃饭", to: null });
 		expect(said[0]?.typingMs).toBeGreaterThan(8000);
 	});
 
 	it("long text", async () => {
 		const { tool, said } = setup();
 		const wall = "我觉得这件事情其实可以慢慢来，不用着急。".repeat(12);
-		expect(await tool("send").execute({ text: wall })).toContain("too long");
+		expect(await tool("send").execute({ text: wall, to: null })).toContain("too long");
 		expect(said).toHaveLength(0);
-		expect(await tool("send").execute({ text: "好呀。那我们明天见！" })).toBe("sent");
+		expect(await tool("send").execute({ text: "好呀。那我们明天见！", to: null })).toBe("sent");
 	});
 
 	it("draft he asked for", async () => {
 		const { tool, said } = setup();
 		const draft = "我觉得这件事情其实可以慢慢来，不用着急。".repeat(12);
-		expect(await tool("draft").execute({ text: draft })).toBe("sent");
+		expect(await tool("draft").execute({ text: draft, to: null })).toBe("sent");
 		expect(said.map((m) => m.text)).toEqual([draft]);
 	});
 
@@ -287,22 +296,23 @@ describe("createPersona", () => {
 		const { persona, tool } = setup();
 		const { policy } = await persona.turn();
 		for (let i = 0; i < policy.maxBubbles; i++)
-			expect(await tool("send").execute({ text: "嗯" })).toBe("sent");
-		expect(await tool("send").execute({ text: "还有" })).toContain("limit");
+			expect(await tool("send").execute({ text: "嗯", to: null })).toBe("sent");
+		expect(await tool("send").execute({ text: "还有", to: null })).toContain("limit");
 		await persona.observe({ kind: "user", text: "然后呢" });
-		expect(await tool("send").execute({ text: "然后" })).toBe("sent");
+		expect(await tool("send").execute({ text: "然后", to: null })).toBe("sent");
 	});
 
 	it("fresh turn", async () => {
 		const { persona, tool, tick } = setup(shanghai(10));
 		const { policy } = await persona.turn();
-		for (let i = 0; i < policy.maxBubbles; i++) await tool("send").execute({ text: "嗯" });
+		for (let i = 0; i < policy.maxBubbles; i++)
+			await tool("send").execute({ text: "嗯", to: null });
 		tick(8 * 3_600_000);
 		expect(await persona.heartbeat()).toMatchObject({ act: true });
-		expect(await tool("send").execute({ text: "在忙吗" })).toBe("sent");
-		for (let i = 0; i < 4; i++) await tool("send").execute({ text: "嗯" });
+		expect(await tool("send").execute({ text: "在忙吗", to: null })).toBe("sent");
+		for (let i = 0; i < 4; i++) await tool("send").execute({ text: "嗯", to: null });
 		await persona.observe({ kind: "wake" });
-		expect(await tool("send").execute({ text: "起床啦" })).toBe("sent");
+		expect(await tool("send").execute({ text: "起床啦", to: null })).toBe("sent");
 	});
 
 	it("appraisal limit", async () => {

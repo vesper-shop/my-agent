@@ -132,11 +132,14 @@ describe("events", () => {
 			user: true,
 			quiet: false,
 		});
+		expect(events.answer()).toBeNull();
 		events.done(["telegram:1"]);
 		events.done(["x:1"]);
 		expect(events.answering()).toBe(true);
+		expect(events.answer()).toBe(3);
 		events.settle();
 		expect(events.answering()).toBe(false);
+		expect(events.answer()).toBeNull();
 	});
 
 	it("adds quiet to an old queue", () => {
@@ -152,5 +155,17 @@ describe("events", () => {
 		expect(events.queued(null)?.ids).toEqual(["mail:1"]);
 		events.done(["mail:1"]);
 		expect(events.replying()).toBe(true);
+		expect(events.answer()).toBeNull();
+	});
+
+	it("adds ref to an old reply", () => {
+		const sql = nodeSql();
+		sql.exec(
+			"CREATE TABLE replying (id INTEGER PRIMARY KEY CHECK (id = 0), them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1)))",
+		);
+		sql.exec("INSERT INTO replying (id, them) VALUES (0, 1)");
+		const events = createEvents({ sql, timezone: "Asia/Shanghai", theirs: "Asia/Shanghai" });
+		expect(events.answering()).toBe(true);
+		expect(events.answer()).toBeNull();
 	});
 });

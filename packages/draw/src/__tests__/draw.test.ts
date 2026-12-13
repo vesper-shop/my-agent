@@ -16,11 +16,12 @@ function setup(here: boolean) {
 			prompts.push(prompt);
 			return new Blob([`jpeg ${prompts.length}`], { type: "image/jpeg" });
 		},
-		show: async (image, text) => void shown.push(`${await image.text()} ${text}`),
+		show: async (image, text, to) => void shown.push(`${await image.text()} ${text} ${to}`),
 		here: () => here,
 	});
 	const make = toolNamed(draw.tools, "draw");
-	const show = (picture: number) => toolNamed(draw.tools, "show_picture").execute({ picture });
+	const show = (picture: number) =>
+		toolNamed(draw.tools, "show_picture").execute({ picture, to: 3 });
 	return { draw, make, show, prompts, shown, tick: (ms: number) => (now += ms) };
 }
 
@@ -39,7 +40,7 @@ describe("draw", () => {
 		expect(prompts[0]).toMatch(/Drawn big, filling most of the paper\.$/);
 		expect(shown).toEqual([]);
 		expect(await show(1)).toBe("picture sent");
-		expect(shown).toEqual(["jpeg 1 （画了一张简笔画：窗台上的猫）"]);
+		expect(shown).toEqual(["jpeg 1 （画了一张简笔画：窗台上的猫） 3"]);
 		expect(await show(2)).toBe("no picture 2; draw one first");
 	});
 
@@ -57,7 +58,7 @@ describe("draw", () => {
 		expect(prompts[0]).toContain("16-colour palette");
 		expect(prompts[0]).toMatch(/game sprite portrait.*\.$/);
 		await show(1);
-		expect(shown).toEqual(["jpeg 1 （画了一张像素画：雨夜的街）"]);
+		expect(shown).toEqual(["jpeg 1 （画了一张像素画：雨夜的街） 3"]);
 	});
 
 	it("photo", async () => {
@@ -72,7 +73,7 @@ describe("draw", () => {
 		expect(prompts[0]).toContain("nobody in the frame");
 		expect(prompts[0]).toContain("Close-up from about 20 cm away");
 		await show(1);
-		expect(shown).toEqual(["jpeg 1 （拍了一张照片：今天的牛肉面）"]);
+		expect(shown).toEqual(["jpeg 1 （拍了一张照片：今天的牛肉面） 3"]);
 	});
 
 	it("draws anywhere, shows only in a chat, hands pictures to posts", async () => {

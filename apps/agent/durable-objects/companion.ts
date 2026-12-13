@@ -165,11 +165,13 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		},
 		say: async (utterance) => {
 			const sticker =
-				this.room() === "chat" ? await this.stickers.pick(utterance.text, this.recent()) : null;
+				this.room(utterance.to) === "chat"
+					? await this.stickers.pick(utterance.text, this.recent())
+					: null;
 			await this.conversation.say(utterance);
-			if (sticker) await this.conversation.sticker(sticker);
+			if (sticker) await this.conversation.sticker(sticker, utterance.to);
 		},
-		room: () => this.room(),
+		room: (to) => this.room(to),
 		decide: this.decide,
 		clock: Date.now,
 		random: Math.random,
@@ -219,8 +221,8 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		generate: env.MODEL_API_BASE
 			? localPaint(env.MODEL_API_BASE)
 			: workersPaint((input) => this.env.AI.run(PAINTER, input)),
-		show: (image, text) => this.conversation.photo(image, text),
-		here: () => this.room() === "chat",
+		show: (image, text, to) => this.conversation.photo(image, text, to),
+		here: (to) => this.room(to) === "chat",
 	});
 	private readonly journal = env.VESPER_TOKEN
 		? createJournal({
@@ -338,7 +340,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			for (const module of this.modules) this.registry.install(moduleExtension(module));
 			this.registry.install(
 				gesturesExtension({
-					react: (reaction) => this.conversation.react(reaction),
+					react: (reaction, to) => this.conversation.react(reaction, to),
 					unsend: () => this.conversation.unsend(),
 				}),
 			);
@@ -483,9 +485,9 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		if (job.fn === "perceive") await this.intake.missed();
 	}
 
-	private room(): Room {
-		const here = this.conversation.here();
-		return here === null ? "none" : here.comment ? "comment" : "chat";
+	private room(to: number | null): Room {
+		const there = this.conversation.where(to);
+		return there === null ? "none" : there.comment ? "comment" : "chat";
 	}
 
 	private place(): Place {

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 658" width="1000" height="658" role="img" aria-label="Feature comparison of my-agent, surowan, OpenClaw and Alma: Alma also has a changing mood and sleep, and surowan sleeps on a token budget, but only my-agent computes mood in code from each message, lets feelings steer the reply and reaches out from its own drives; it also runs serverless, while OpenClaw and Alma bring computer tools.">
+  <rect width="1000" height="658" rx="20" fill="#FAF9F5"/>
+  <g font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <rect x="460" y="96" width="125" height="538" rx="14" fill="#FBEFE9" stroke="#D97757" stroke-width="1.5"/>
+    <text x="40" y="58" font-family="Georgia, 'Times New Roman', serif" font-size="28" fill="#141413">Compared with other chat agents</text>
+    <text x="522" y="132" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" fill="#B85F3F">my-agent</text>
+    <text x="648" y="132" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" fill="#141413">surowan</text>
+    <text x="772" y="132" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" fill="#141413">OpenClaw</text>
+    <text x="898" y="132" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="17" fill="#141413">Alma</text>
+    <line x1="40" y1="150" x2="960" y2="150" stroke="#E6E3D8"/>
+    <text x="40" y="173" font-size="14" fill="#141413">Mood that changes over time</text>
+    <text x="40" y="191" font-size="12" fill="#87867F">mood, valence, energy</text>
+    <circle cx="522" cy="176" r="11" fill="#D97757"/><path d="M518,176 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M642,171 l10,10 M652,171 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M768,171 l10,10 M778,171 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="898" cy="176" r="11" fill="#5E5D59"/><path d="M892,176 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="202" x2="960" y2="202" stroke="#E6E3D8"/>
+    <text x="40" y="225" font-size="14" fill="#141413">Mood computed in code from each message</text>
+    <text x="40" y="243" font-size="12" fill="#87867F">Alma lets the model write its own mood</text>
+    <circle cx="522" cy="228" r="11" fill="#D97757"/><path d="M518,228 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M642,223 l10,10 M652,223 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M768,223 l10,10 M778,223 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M892,223 l10,10 M902,223 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <line x1="40" y1="254" x2="960" y2="254" stroke="#E6E3D8"/>
+    <text x="40" y="277" font-size="14" fill="#141413">Sleep and tiredness</text>
+    <text x="40" y="295" font-size="12" fill="#87867F">surowan sleeps when its daily token budget runs low</text>
+    <circle cx="522" cy="280" r="11" fill="#D97757"/><path d="M518,280 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="648" cy="280" r="11" fill="#5E5D59"/><path d="M642,280 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M768,275 l10,10 M778,275 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="898" cy="280" r="11" fill="#5E5D59"/><path d="M892,280 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="306" x2="960" y2="306" stroke="#E6E3D8"/>
+    <text x="40" y="329" font-size="14" fill="#141413">Feelings steer the reply in code</text>
+    <text x="40" y="347" font-size="12" fill="#87867F">whether to reply, length, warmth, pacing</text>
+    <circle cx="522" cy="332" r="11" fill="#D97757"/><path d="M518,332 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M642,327 l10,10 M652,327 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M768,327 l10,10 M778,327 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M892,327 l10,10 M902,327 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <line x1="40" y1="358" x2="960" y2="358" stroke="#E6E3D8"/>
+    <text x="40" y="381" font-size="14" fill="#141413">Reaches out from her own drives</text>
+    <text x="40" y="399" font-size="12" fill="#87867F">the others speak first on timers and checklists</text>
+    <circle cx="522" cy="384" r="11" fill="#D97757"/><path d="M518,384 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M642,379 l10,10 M652,379 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M768,379 l10,10 M778,379 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M892,379 l10,10 M902,379 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <line x1="40" y1="410" x2="960" y2="410" stroke="#E6E3D8"/>
+    <text x="40" y="441" font-size="14" fill="#141413">One memory across chats</text>
+    <circle cx="522" cy="436" r="11" fill="#D97757"/><path d="M518,436 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M642,431 l10,10 M652,431 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="772" cy="436" r="11" fill="#5E5D59"/><path d="M768,436 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="898" cy="436" r="11" fill="#5E5D59"/><path d="M892,436 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="462" x2="960" y2="462" stroke="#E6E3D8"/>
+    <text x="40" y="485" font-size="14" fill="#141413">Serverless</text>
+    <text x="40" y="503" font-size="12" fill="#87867F">Cloudflare Workers, nothing to host</text>
+    <circle cx="522" cy="488" r="11" fill="#D97757"/><path d="M518,488 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M642,483 l10,10 M652,483 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M768,483 l10,10 M778,483 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M892,483 l10,10 M902,483 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <line x1="40" y1="514" x2="960" y2="514" stroke="#E6E3D8"/>
+    <text x="40" y="545" font-size="14" fill="#141413">Computer and terminal tools</text>
+    <path d="M518,535 l10,10 M528,535 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <path d="M642,535 l10,10 M652,535 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="772" cy="540" r="11" fill="#5E5D59"/><path d="M768,540 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="898" cy="540" r="11" fill="#5E5D59"/><path d="M892,540 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="566" x2="960" y2="566" stroke="#E6E3D8"/>
+    <text x="40" y="597" font-size="14" fill="#141413">Discord</text>
+    <path d="M518,587 l10,10 M528,587 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="648" cy="592" r="11" fill="#5E5D59"/><path d="M642,592 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="772" cy="592" r="11" fill="#5E5D59"/><path d="M768,592 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="898" cy="592" r="11" fill="#5E5D59"/><path d="M892,592 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="40" y1="618" x2="960" y2="618" stroke="#E6E3D8"/>
+  </g>
+</svg>

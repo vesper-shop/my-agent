@@ -1,4 +1,4 @@
-import { clip, pundit, tool, type Tool } from "@my-agent/core";
+import { clip, pundit, To, tool, type Tool } from "@my-agent/core";
 import * as v from "valibot";
 import { resting } from "./body";
 import { parseCharacter, type Character, type Entry } from "./character";
@@ -31,7 +31,7 @@ export interface Utterance {
 	text: string;
 	typingMs: number;
 	thinkingMs: number;
-	quote: number | null;
+	to: number | null;
 }
 
 export type Room = "chat" | "comment" | "none";
@@ -41,7 +41,7 @@ export interface PersonaOptions {
 	theirs: string | null;
 	store: PersonaStore;
 	say(message: Utterance): Promise<void>;
-	room: () => Room;
+	room: (to: number | null) => Room;
 	clock: () => number;
 	random: () => number;
 	decide: Decide | null;
@@ -143,20 +143,7 @@ const NoticeArgs = v.object({
 		v.description("True if there is any sign of self-harm, suicide, abuse or an emergency"),
 	),
 });
-const SendArgs = v.object({
-	text: v.pipe(v.string(), v.nonEmpty(), v.maxLength(2000)),
-	quote: v.nullish(
-		v.pipe(
-			v.number(),
-			v.integer(),
-			v.description(
-				"The #n of the user's message to quote-reply, when answering an earlier one of several; usually omit",
-			),
-		),
-		null,
-	),
-});
-const DraftArgs = v.object({ text: v.pipe(v.string(), v.nonEmpty(), v.maxLength(2000)) });
+const SendArgs = v.object({ text: v.pipe(v.string(), v.nonEmpty(), v.maxLength(2000)), to: To });
 const ZzzArgs = v.object({ hours: v.pipe(v.number(), v.minValue(1), v.maxValue(12)) });
 
 function gaussianFrom(random: () => number) {
@@ -191,12 +178,14 @@ export function createPersona(options: PersonaOptions): Persona {
 		return result;
 	}
 
-	async function speak(text: string, quote: number | null, whole: boolean): Promise<string> {
+	async function speak(text: string, to: number | null, whole: boolean): Promise<string> {
 		if (pundit(text))
 			return "not sent: this reads like a commentator drawing a conclusion. Drop the summary and say your own reaction, then send again";
-		const room = options.room();
+		const room = options.room(to);
 		if (room === "none")
-			return "not sent: there is no chat here to send into; act with the tools of where you are, or do nothing";
+			return to === null
+				? "not sent: there is no chat here to send into; act with the tools of where you are, or do nothing"
+				: `not sent: there is no message #${to} to answer; use the #n of a message you can see`;
 		const now = await current();
 		const { length, maxBubbles } = engine.policy(e, now);
 		const comment = room === "comment";
@@ -208,13 +197,13 @@ export function createPersona(options: PersonaOptions): Persona {
 		const bubbles = whole || comment ? [text] : segment(text, length.max);
 		if (bubbles.length > left || bubbles.some((b) => !whole && b.length > 2 * length.max))
 			return `too long; say it in at most ${left} short messages of about ${length.max} characters`;
-		for (const [i, bubble] of bubbles.entries()) {
+		for (const bubble of bubbles) {
 			const pace = await update((s) => {
 				const next = engine.bubble(e, s, bubble.length);
 				return next ? [next.snapshot, next.pace] : [s, null];
 			});
 			if (pace === null) return "bubble limit for this turn reached; stop sending";
-			await options.say({ text: bubble, quote: i === 0 ? quote : null, ...pace });
+			await options.say({ text: bubble, to, ...pace });
 		}
 		return bubbles.length > 1 ? `sent as ${bubbles.length} messages` : "sent";
 	}
@@ -228,13 +217,13 @@ export function createPersona(options: PersonaOptions): Persona {
 			"send",
 			"Send a chat message to the user. Longer text is split at sentence ends into several bubbles; under a post it is one comment, sent whole. Do not call it to stay silent.",
 			SendArgs,
-			({ text, quote }) => speak(text, quote, false),
+			({ text, to }) => speak(text, to, false),
 		),
 		tool(
 			"draft",
 			"Show them a piece of writing they asked you for, like a post you are about to make, as one whole message; chat length does not apply. Say anything else with send.",
-			DraftArgs,
-			({ text }) => speak(text, null, true),
+			SendArgs,
+			({ text, to }) => speak(text, to, true),
 		),
 		tool(
 			"appraise",

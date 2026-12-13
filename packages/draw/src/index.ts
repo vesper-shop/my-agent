@@ -1,4 +1,4 @@
-import { DAY, tool, zone, type Module, type Sql } from "@my-agent/core";
+import { DAY, To, tool, zone, type Module, type Sql } from "@my-agent/core";
 import * as v from "valibot";
 import { prompt, RECORD, SHOTS, STYLES } from "./styles";
 
@@ -7,8 +7,8 @@ export interface DrawOptions {
 	clock: () => number;
 	timezone: string;
 	generate: (prompt: string) => Promise<Blob>;
-	show: (image: Blob, text: string) => Promise<void>;
-	here: () => boolean;
+	show: (image: Blob, text: string, to: number | null) => Promise<void>;
+	here: (to: number | null) => boolean;
 }
 
 export interface Draw extends Module {
@@ -57,7 +57,7 @@ export function createDraw({ sql, clock, timezone, generate, show, here }: DrawO
 		tools: [
 			tool(
 				"draw",
-				`Make a picture: when they ask for one, when a picture says it better than words, or to go with a post. It is kept, not sent: then show it in this chat with show_picture, or put its number in tweet or channel_post. pixel: lit pixel art. photo: a phone snapshot of something from your own day, such as what you ate or where you are. doodle: a cute, clumsy drawing; you are no artist, and that is part of the fun. Pick the shot like a photographer would: close-up for one thing up close, overhead for a table or a layout, eye-level for a thing in its place, wide for a whole place. At most ${DAILY} a day, all styles together.`,
+				`Make a picture: when they ask for one, when a picture says it better than words, or to go with a post. It is kept, not sent: then show it in a chat with show_picture, or put its number in tweet or channel_post. pixel: lit pixel art. photo: a phone snapshot of something from your own day, such as what you ate or where you are. doodle: a cute, clumsy drawing; you are no artist, and that is part of the fun. Pick the shot like a photographer would: close-up for one thing up close, overhead for a table or a layout, eye-level for a thing in its place, wide for a whole place. At most ${DAILY} a day, all styles together.`,
 				v.object({
 					what: v.pipe(
 						v.string(),
@@ -103,13 +103,13 @@ export function createDraw({ sql, clock, timezone, generate, show, here }: DrawO
 			),
 			tool(
 				"show_picture",
-				"Send a picture you made with draw to this chat.",
-				v.object({ picture: Picture }),
-				async ({ picture }) => {
-					if (!here()) return "pictures only show in a chat; put it in a post instead";
+				"Send a picture you made with draw into a chat.",
+				v.object({ picture: Picture, to: To }),
+				async ({ picture, to }) => {
+					if (!here(to)) return "pictures only show in a chat; put it in a post instead";
 					const found = kept(picture);
 					if (found === null) return `no picture ${picture}; draw one first`;
-					await show(found.image, found.record);
+					await show(found.image, found.record, to);
 					return "picture sent";
 				},
 			),

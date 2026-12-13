@@ -31,7 +31,12 @@ export interface Utterance {
 	text: string;
 	typingMs: number;
 	thinkingMs: number;
-	quote: number | null;
+	to: number | null;
+}
+
+export interface Chat {
+	direct: boolean;
+	comment: boolean;
 }
 
 export interface Conversation {
@@ -41,11 +46,12 @@ export interface Conversation {
 	begin(chat: string): void;
 	mark(post: InboundText): void;
 	say(utterance: Utterance): Promise<void>;
-	here(): { direct: boolean; comment: boolean } | null;
-	sticker(url: string): Promise<void>;
-	photo(image: Blob, text: string): Promise<void>;
+	here(): Chat | null;
+	where(to: number | null): Chat | null;
+	sticker(url: string, to: number | null): Promise<void>;
+	photo(image: Blob, text: string, to: number | null): Promise<void>;
 	unsend(): Promise<string>;
-	react(reaction: Reaction): Promise<void>;
+	react(reaction: Reaction, to: number): Promise<void>;
 	reactTo(chat: string, messageId: string, reaction: Reaction): Promise<void>;
 }
 
@@ -96,21 +102,28 @@ const FROM_LAST_MESSAGE = [
 
 const Ref = v.tuple([v.object({ ref: v.number() })]);
 const QuotedRows = v.array(v.object({ role: v.picklist(["user", "assistant"]), text: v.string() }));
-const MessageIds = v.array(v.object({ message_id: v.string() }));
+const Answered = v.array(
+	v.object({ chat: v.string(), message_id: v.string(), buried: v.picklist([0, 1]) }),
+);
 const Keys = v.array(v.object({ key: v.string() }));
 const Here = v.array(v.object({ direct: v.picklist([0, 1]), comment: v.picklist([0, 1]) }));
 const Owner = v.array(v.object({ chat: v.string() }));
 const Sent = v.array(
-	v.object({ ref: v.number(), message_id: v.string(), text: v.string(), at: v.number() }),
+	v.object({
+		ref: v.number(),
+		chat: v.string(),
+		message_id: v.string(),
+		text: v.string(),
+		at: v.number(),
+	}),
 );
 const Row = v.tuple([
 	v.object({
 		key: v.string(),
 		channel: v.picklist(["telegram", "feishu"]),
 		chat_id: v.string(),
-		message_id: v.string(),
 		reply_to: v.nullable(v.string()),
-		comment: v.picklist([0, 1]),
+		direct: v.picklist([0, 1]),
 	}),
 ]);
 
@@ -130,10 +143,7 @@ export function createConversation(options: ConversationOptions): Conversation {
 
 	const row = (chat: string) => {
 		const rows = sql
-			.exec(
-				"SELECT key, channel, chat_id, message_id, reply_to, comment FROM chats WHERE key = ?",
-				chat,
-			)
+			.exec("SELECT key, channel, chat_id, reply_to, direct FROM chats WHERE key = ?", chat)
 			.toArray();
 		if (!rows.length) throw new Error(`${chat} is not a chat`);
 		return v.parse(Row, rows)[0];
@@ -142,10 +152,49 @@ export function createConversation(options: ConversationOptions): Conversation {
 		const [turn] = v.parse(Keys, sql.exec("SELECT key FROM turn").toArray());
 		return turn ? turn.key : null;
 	};
-	const last = () => {
-		const chat = current();
-		if (chat === null) throw new Error("No turn has begun in any chat");
-		return row(chat);
+	const home = () => {
+		const [found] = v.parse(
+			Keys,
+			sql.exec("SELECT key FROM chats WHERE direct = 1 ORDER BY at DESC LIMIT 1").toArray(),
+		);
+		return found ? found.key : null;
+	};
+	const answered = (to: number) => {
+		const [found] = v.parse(
+			Answered,
+			sql
+				.exec(
+					"SELECT m.chat, m.message_id, (SELECT role = 'user' AND ref > m.ref FROM chat WHERE chat = m.chat ORDER BY ref DESC LIMIT 1) AS buried FROM chat AS m WHERE m.ref = ?",
+					to,
+				)
+				.toArray(),
+		);
+		return found ? found : null;
+	};
+	const room = (chat: string | null) => {
+		if (chat === null) return null;
+		const [found] = v.parse(
+			Here,
+			sql.exec("SELECT direct, comment FROM chats WHERE key = ?", chat).toArray(),
+		);
+		return found ? { direct: found.direct === 1, comment: found.comment === 1 } : null;
+	};
+	const destination = (to: number | null) => {
+		const found = to === null ? null : answered(to);
+		return { found, chat: to === null ? home() : found === null ? null : found.chat };
+	};
+	const aim = (to: number | null) => {
+		const { found, chat } = destination(to);
+		if (chat === null)
+			throw new Error(to === null ? "No direct chat to speak in" : `No message #${to}`);
+		const at = row(chat);
+		const quote =
+			found === null || (at.direct === 1 && found.buried === 0) ? null : found.message_id;
+		return {
+			at,
+			quote,
+			address: { chatId: at.chat_id, replyTo: quote === null ? at.reply_to : quote },
+		};
 	};
 
 	const reacted = (message: InboundMessage & { kind: "reaction" }) => {
@@ -243,80 +292,53 @@ export function createConversation(options: ConversationOptions): Conversation {
 			);
 			return { id, chat, text, at: message.sentAt, ref, user: true, quiet: false };
 		},
-		home() {
-			const [home] = v.parse(
-				Keys,
-				sql.exec("SELECT key FROM chats WHERE direct = 1 ORDER BY at DESC LIMIT 1").toArray(),
-			);
-			return home ? home.key : null;
-		},
+		home,
 		current,
 		begin(chat) {
 			sql.exec("INSERT OR REPLACE INTO turn (id, key) VALUES (1, ?)", chat);
 		},
-		async say({ text, typingMs, thinkingMs, quote }) {
-			const to = last();
-			const out = channel(to.channel);
+		async say({ text, typingMs, thinkingMs, to }) {
+			const { at: where, quote, address } = aim(to);
+			const out = channel(where.channel);
 			if (wait) {
 				await wait(thinkingMs);
 				for (let left = typingMs; left > 0; left -= TYPING_MS) {
-					await out.typing(to.chat_id);
+					await out.typing(where.chat_id);
 					await wait(Math.min(left, TYPING_MS));
 				}
 			}
-			const [quoted] =
-				quote === null
-					? []
-					: v.parse(
-							MessageIds,
-							sql
-								.exec("SELECT message_id FROM chat WHERE ref = ? AND chat = ?", quote, to.key)
-								.toArray(),
-						);
-			const address = { chatId: to.chat_id, replyTo: to.reply_to };
-			const sent = await out.send(address, text, quoted ? quoted.message_id : null);
+			const sent = await out.send(address, text, quote);
 			const at = clock();
-			record(to.key, sent, "assistant", text, at);
+			record(where.key, sent, "assistant", text, at);
 			options.log({ id: crypto.randomUUID(), role: "assistant", text, at });
 		},
-		here() {
-			const chat = current();
-			if (chat === null) return null;
-			const [row] = v.parse(
-				Here,
-				sql.exec("SELECT direct, comment FROM chats WHERE key = ?", chat).toArray(),
-			);
-			return row ? { direct: row.direct === 1, comment: row.comment === 1 } : null;
+		here: () => room(current()),
+		where: (to) => room(destination(to).chat),
+		async sticker(url, to) {
+			const { at: where, address } = aim(to);
+			await channel(where.channel).sticker(address, url);
 		},
-		async sticker(url) {
-			const to = last();
-			await channel(to.channel).sticker({ chatId: to.chat_id, replyTo: to.reply_to }, url);
-		},
-		async photo(image, text) {
-			const to = last();
-			const sent = await channel(to.channel).photo(
-				{ chatId: to.chat_id, replyTo: to.reply_to },
-				image,
-			);
+		async photo(image, text, to) {
+			const { at: where, address } = aim(to);
+			const sent = await channel(where.channel).photo(address, image);
 			const at = clock();
-			record(to.key, sent, "assistant", text, at);
+			record(where.key, sent, "assistant", text, at);
 			options.log({ id: crypto.randomUUID(), role: "assistant", text, at });
 		},
 		async unsend() {
-			const to = last();
 			const [sent] = v.parse(
 				Sent,
 				sql
 					.exec(
-						"SELECT ref, message_id, text, at FROM chat WHERE chat = ? AND role = 'assistant' ORDER BY ref DESC LIMIT 1",
-						to.key,
+						"SELECT ref, chat, message_id, text, at FROM chat WHERE role = 'assistant' ORDER BY ref DESC LIMIT 1",
 					)
 					.toArray(),
 			);
 			if (!sent) return "nothing to unsend";
 			const now = clock();
 			if (now - sent.at > UNSEND_MS) return "too late: it was sent more than two minutes ago";
-			await channel(to.channel).unsend(to.chat_id, sent.message_id);
+			const where = row(sent.chat);
+			await channel(where.channel).unsend(where.chat_id, sent.message_id);
 			sql.exec("DELETE FROM chat WHERE ref = ?", sent.ref);
 			options.log({
 				id: crypto.randomUUID(),
@@ -326,9 +348,11 @@ export function createConversation(options: ConversationOptions): Conversation {
 			});
 			return "unsent";
 		},
-		async react(reaction) {
-			const to = last();
-			await channel(to.channel).react(to.chat_id, to.message_id, reaction);
+		async react(reaction, to) {
+			const found = answered(to);
+			if (found === null) throw new Error(`No message #${to}`);
+			const where = row(found.chat);
+			await channel(where.channel).react(where.chat_id, found.message_id, reaction);
 		},
 		async reactTo(chat, messageId, reaction) {
 			const to = row(chat);

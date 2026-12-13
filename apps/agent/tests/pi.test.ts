@@ -46,7 +46,7 @@ describe("pi extensions", () => {
 		const models = createModels();
 		models.setProvider(faux.provider);
 		const said: [string, number | null][] = [];
-		const reactions: Reaction[] = [];
+		const reactions: [Reaction, number][] = [];
 		let unsent = 0;
 		const noted: string[] = [];
 		const prompts: string[] = [];
@@ -55,17 +55,19 @@ describe("pi extensions", () => {
 			theirs: null,
 			store: { load: async () => null, save: async () => {} },
 			decide: null,
-			say: async (m) => void said.push([m.text, m.quote]),
+			say: async (m) => void said.push([m.text, m.to]),
 			room: () => "chat",
 			clock: Date.now,
 			random: () => 0.5,
 		});
 		const registry = createRegistry();
-		registry.install(personaExtension(persona, { replying: () => true, settle: () => {} }));
+		registry.install(
+			personaExtension(persona, { replying: () => true, answer: () => null, settle: () => {} }),
+		);
 		registry.install(moduleExtension(memory(noted)));
 		registry.install(
 			gesturesExtension({
-				react: async (r) => void reactions.push(r),
+				react: async (r, to) => void reactions.push([r, to]),
 				unsend: async () => `unsent ${++unsent}`,
 			}),
 		);
@@ -74,9 +76,9 @@ describe("pi extensions", () => {
 				prompts.push(JSON.stringify(transcript.messages));
 				return fauxAssistantMessage(
 					[
-						fauxToolCall("react", { reaction: "hug" }),
+						fauxToolCall("react", { reaction: "hug", to: 3 }),
 						fauxToolCall("add_memory", { content: "对方在等面试结果" }),
-						fauxToolCall("send", { text: "在呢。", quote: 3 }),
+						fauxToolCall("send", { text: "在呢。", to: 3 }),
 						fauxToolCall("unsend", {}),
 					],
 					{ stopReason: "toolUse" },
@@ -98,7 +100,7 @@ describe("pi extensions", () => {
 		expect(await submission.wait(context)).toMatchObject({ status: "done" });
 		await harness.close(context);
 
-		expect(reactions).toEqual(["hug"]);
+		expect(reactions).toEqual([["hug", 3]]);
 		expect(noted).toEqual(["对方在等面试结果"]);
 		expect(said).toEqual([["在呢", 3]]);
 		expect(unsent).toBe(1);
@@ -112,19 +114,19 @@ describe("pi extensions", () => {
 	});
 
 	it.each([
-		[true, ["你好。这么晚还没睡？"]],
+		[true, [["你好。这么晚还没睡？", 5]]],
 		[false, []],
 	])("unsent text when she should speak %s", async (speak, expected) => {
 		const faux = fauxProvider();
 		const models = createModels();
 		models.setProvider(faux.provider);
-		const said: string[] = [];
+		const said: [string, number | null][] = [];
 		const persona = createPersona({
 			character,
 			theirs: null,
 			store: { load: async () => null, save: async () => {} },
 			decide: null,
-			say: async (m) => void said.push(m.text),
+			say: async (m) => void said.push([m.text, m.to]),
 			room: () => "chat",
 			clock: Date.now,
 			random: () => 0.5,
@@ -140,8 +142,8 @@ describe("pi extensions", () => {
 			id: "e:1",
 			text: "你好",
 			at: Date.now(),
-			ref: null,
-			user: false,
+			ref: 5,
+			user: true,
 			quiet: !speak,
 		});
 		events.done(["e:1"]);
@@ -196,7 +198,7 @@ describe("pi extensions", () => {
 			fauxAssistantMessage("好".repeat(200)),
 			(transcript) => {
 				told.push(JSON.stringify(transcript.messages.at(-1)));
-				return fauxAssistantMessage([fauxToolCall("send", { text: "在呢" })], {
+				return fauxAssistantMessage([fauxToolCall("send", { text: "在呢", to: 1 })], {
 					stopReason: "toolUse",
 				});
 			},
@@ -268,7 +270,11 @@ describe("pi extensions", () => {
 		});
 		const registry = createRegistry();
 		registry.install(
-			personaExtension(persona, { replying: () => false, settle: () => void settled.push(true) }),
+			personaExtension(persona, {
+				replying: () => false,
+				answer: () => null,
+				settle: () => void settled.push(true),
+			}),
 		);
 		registry.install(failuresExtension);
 		registry.install(moduleExtension({ name: "bare", tools: [], prompt: null, brief: null }));

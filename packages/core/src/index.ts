@@ -30,6 +30,13 @@ export interface Module {
 	brief: (() => string) | null;
 }
 
+export const To = v.pipe(
+	v.nullable(v.pipe(v.number(), v.integer())),
+	v.description(
+		"The #n of the message you are answering; it goes to the chat that message came from. null when you speak up on your own, which goes to your private chat with them",
+	),
+);
+
 export interface Tool {
 	name: string;
 	description: string;

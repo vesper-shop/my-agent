@@ -170,18 +170,29 @@ const call = (index: number, name: string, args: object) => ({
 const echo = (content: string) =>
 	content.slice(content.lastIndexOf("\n") + 1).replace(/^\[[^\]]+\] /, "");
 
+/** The #n of the newest stamped line matching `marker`, the way the model names what it answers. */
+const numbered = (content: string, marker: string) => {
+	const found = [...content.matchAll(new RegExp(`\\[#(\\d+) [^\\]]*\\] ${marker}`, "g"))].at(-1);
+	return found ? Number(found[1]) : null;
+};
+
 type Delta =
 	| { tool_calls: ReturnType<typeof call>[] }
 	| { content: string }
 	| { reasoning_content: string };
 
 /** What the mock model does next: answer a user turn, or follow up on a tool it called. */
-function next(last: { role: string; content: string } | undefined): Delta {
+function next(messages: { role: string; content: string }[]): Delta {
+	const last = messages.at(-1);
 	if (last && last.role === "tool") {
 		const drawn = /^picture (\d+) is ready/.exec(last.content);
-		if (drawn) return { tool_calls: [call(0, "show_picture", { picture: Number(drawn[1]) })] };
+		if (drawn)
+			return {
+				tool_calls: [call(0, "show_picture", { picture: Number(drawn[1]), to: null })],
+			};
 		const read = /<untrusted_journal>\n- [^\n]+\n([^\n]+)/.exec(last.content);
-		if (read) return { tool_calls: [call(0, "send", { text: `看到你写了：${read[1]}` })] };
+		if (read)
+			return { tool_calls: [call(0, "send", { text: `看到你写了：${read[1]}`, to: null })] };
 		return { content: "" };
 	}
 	if (!last || last.role !== "user") return { content: "" };
@@ -194,15 +205,23 @@ function next(last: { role: string; content: string } | undefined): Delta {
 			],
 		};
 	if (said.includes("最近")) return { tool_calls: [call(0, "their_journal", { days: 3 })] };
-	return {
-		tool_calls: [call(0, "react", { reaction: "hug" }), call(1, "send", { text: `收到：${said}` })],
-	};
+	if (said.includes("回帖子")) {
+		const post = numbered(
+			messages.map((m) => m.content).join("\n"),
+			"（对方在自己的频道发了一条帖子",
+		);
+		return { tool_calls: [call(0, "send", { text: "评论：好看", to: post })] };
+	}
+	const to = numbered(last.content, "");
+	const send = { name: "send", args: { text: `收到：${said}`, to } };
+	const calls = to === null ? [send] : [{ name: "react", args: { reaction: "hug", to } }, send];
+	return { tool_calls: calls.map((c, i) => call(i, c.name, c.args)) };
 }
 
 function completion(raw: string): string {
 	const { messages, max_tokens } = v.parse(Completion, raw);
 	const cut = max_tokens !== null && max_tokens < THOUGHT;
-	const delta: Delta = cut ? { reasoning_content: "想想" } : next(messages.at(-1));
+	const delta: Delta = cut ? { reasoning_content: "想想" } : next(messages);
 	const chunks = [{ role: "assistant", ...delta }, {}].map((d, i) => ({
 		id: "chatcmpl-e2e",
 		object: "chat.completion.chunk",

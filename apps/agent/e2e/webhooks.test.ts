@@ -367,6 +367,29 @@ describe("telegram webhook", () => {
 		for (const reply of replies())
 			expect(reply.chat_id).toBe(reply.text === "收到：群里这帖" ? String(GROUP) : "42");
 	});
+
+	it("answers where the message is", async () => {
+		const forwarded = await telegram({
+			update_id: run + 42,
+			message: {
+				message_id: 960,
+				date: now(),
+				text: "落日",
+				is_automatic_forward: true,
+				sender_chat: { id: CHANNEL, type: "channel", title: "c" },
+				from: { id: 777000, is_bot: false, first_name: "Telegram" },
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+			},
+		});
+		expect(forwarded.status).toBe(200);
+		await waitFor(() => bodies("/sendMessage").some((b) => b.text === "收到：落日"));
+		expect((await telegramUpdate(run + 43, 42, "去回帖子")).status).toBe(200);
+		await waitFor(() => bodies("/sendMessage").some((b) => b.text === "评论：好看"));
+		expect(bodies("/sendMessage").find((b) => b.text === "评论：好看")).toMatchObject({
+			chat_id: String(GROUP),
+			reply_parameters: { message_id: 960 },
+		});
+	});
 });
 
 function message(eventId: string, text: string) {
