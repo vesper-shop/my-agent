@@ -13,12 +13,6 @@ import * as v from "valibot";
 
 const Payload = v.looseObject({});
 
-const THINKING = {
-	none: { thinking: { type: "disabled" } },
-	low: { thinking: { type: "enabled" }, reasoning_effort: "low" },
-	medium: { thinking: { type: "enabled" }, reasoning_effort: "medium" },
-};
-
 const piTool = (tool: Tool) =>
 	defineTool({
 		name: tool.name,
@@ -66,6 +60,8 @@ export const failuresExtension = defineExtension({
 			afterResponse(message) {
 				if (message.stopReason === "error")
 					console.error("Model request failed", message.model, message.errorMessage);
+				if (message.stopReason === "length")
+					console.error("Model answer cut off", message.model, message.usage.output);
 			},
 		}),
 	],
@@ -108,8 +104,9 @@ export function personaExtension(persona: Persona, run: Run) {
 						payload: {
 							...v.parse(Payload, payload),
 							temperature: policy.temperature,
-							max_tokens: policy.maxOutputTokens,
-							...THINKING[policy.reasoning],
+							...(policy.reasoning === "none"
+								? { thinking: { type: "disabled" }, max_tokens: policy.maxOutputTokens }
+								: { thinking: { type: "enabled" }, reasoning_effort: policy.reasoning }),
 						},
 					};
 				},

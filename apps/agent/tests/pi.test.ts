@@ -243,7 +243,7 @@ describe("pi extensions", () => {
 		expect(noted).toHaveLength(3);
 	});
 
-	it("shapes provider requests by the persona policy and logs failed ones", async () => {
+	it("thinking", async () => {
 		let fail = false;
 		const { seen, base, close } = await serve(() =>
 			fail
@@ -255,6 +255,7 @@ describe("pi extensions", () => {
 		);
 		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 		const settled: boolean[] = [];
+		let now = Date.parse("2026-12-13T15:00:00+08:00");
 		const persona = createPersona({
 			character,
 			theirs: null,
@@ -262,7 +263,7 @@ describe("pi extensions", () => {
 			decide: null,
 			say: async () => {},
 			room: () => "chat",
-			clock: Date.now,
+			clock: () => now,
 			random: () => 0.5,
 		});
 		const registry = createRegistry();
@@ -276,21 +277,36 @@ describe("pi extensions", () => {
 		const root = await harness.root(context, {
 			agent: { model: { provider: model.provider, modelId: model.id } },
 		});
+		const ask = async () =>
+			(await root.submit({ type: "input", content: "在吗" }, context)).wait(context);
+		const body = (i: number) => JSON.parse(seen[i]?.body ?? "{}");
 		try {
-			const first = await root.submit({ type: "input", content: "在吗" }, context);
-			expect(await first.wait(context)).toMatchObject({ status: "done" });
+			const awake = (await persona.turn()).policy;
+			expect(awake.reasoning).not.toBe("none");
+			expect(await ask()).toMatchObject({ status: "done" });
+			expect(body(0)).toMatchObject({
+				temperature: awake.temperature,
+				thinking: { type: "enabled" },
+				reasoning_effort: awake.reasoning,
+				max_tokens: model.maxTokens,
+			});
+
+			now = Date.parse("2026-12-14T04:00:00+08:00");
+			const asleep = (await persona.turn()).policy;
+			expect(asleep.reasoning).toBe("none");
+			expect(await ask()).toMatchObject({ status: "done" });
+			expect(body(1)).toMatchObject({
+				thinking: { type: "disabled" },
+				max_tokens: asleep.maxOutputTokens,
+			});
+			expect(body(1)).not.toHaveProperty("reasoning_effort");
+
 			fail = true;
-			const second = await root.submit({ type: "input", content: "在吗" }, context);
-			expect(await second.wait(context)).toMatchObject({ reason: "model_error" });
+			expect(await ask()).toMatchObject({ reason: "model_error" });
 		} finally {
 			await harness.close(context);
 			close();
 		}
-		const { policy } = await persona.turn();
-		expect(JSON.parse(seen[0]?.body ?? "{}")).toMatchObject({
-			temperature: policy.temperature,
-			max_tokens: policy.maxOutputTokens,
-		});
 		expect(settled.length).toBeGreaterThan(0);
 		expect(errors).toHaveBeenCalledWith(
 			"Model request failed",

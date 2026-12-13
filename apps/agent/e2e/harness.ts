@@ -150,8 +150,15 @@ const Content = v.union([
 export const Completion = v.pipe(
 	v.string(),
 	v.parseJson(),
-	v.object({ messages: v.array(v.object({ role: v.string(), content: Content })) }),
+	v.object({
+		messages: v.array(v.object({ role: v.string(), content: Content })),
+		thinking: v.nullish(v.object({ type: v.string() }), null),
+		max_tokens: v.nullish(v.number(), null),
+	}),
 );
+
+/** Tokens the mock model thinks before answering; like DeepSeek, thinking counts toward max_tokens. */
+const THOUGHT = 4096;
 
 const call = (index: number, name: string, args: object) => ({
 	index,
@@ -164,7 +171,10 @@ const call = (index: number, name: string, args: object) => ({
 const echo = (content: string) =>
 	content.slice(content.lastIndexOf("\n") + 1).replace(/^\[[^\]]+\] /, "");
 
-type Delta = { tool_calls: ReturnType<typeof call>[] } | { content: string };
+type Delta =
+	| { tool_calls: ReturnType<typeof call>[] }
+	| { content: string }
+	| { reasoning_content: string };
 
 /** What the mock model does next: answer a user turn, or follow up on a tool it called. */
 function next(last: { role: string; content: string } | undefined): Delta {
@@ -191,7 +201,10 @@ function next(last: { role: string; content: string } | undefined): Delta {
 }
 
 function completion(raw: string): string {
-	const delta = next(v.parse(Completion, raw).messages.at(-1));
+	const { messages, thinking, max_tokens } = v.parse(Completion, raw);
+	const cut =
+		thinking !== null && thinking.type === "enabled" && max_tokens !== null && max_tokens < THOUGHT;
+	const delta: Delta = cut ? { reasoning_content: "想想" } : next(messages.at(-1));
 	const chunks = [{ role: "assistant", ...delta }, {}].map((d, i) => ({
 		id: "chatcmpl-e2e",
 		object: "chat.completion.chunk",
@@ -201,7 +214,8 @@ function completion(raw: string): string {
 			{
 				index: 0,
 				delta: d,
-				finish_reason: i === 0 ? null : "tool_calls" in delta ? "tool_calls" : "stop",
+				finish_reason:
+					i === 0 ? null : cut ? "length" : "tool_calls" in delta ? "tool_calls" : "stop",
 			},
 		],
 	}));

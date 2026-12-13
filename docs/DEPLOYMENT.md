@@ -33,11 +33,9 @@ She posts as the handle `social.json`'s `x` gives her principal, through X API v
 
 ## Deploy
 
-```bash
-pnpm deploy
-```
+Every push to `main` deploys through Cloudflare Workers Builds. Its trigger runs `pnpm check && pnpm test && pnpm test:e2e && pnpm build`, so a failing check or test stops the deploy, then `pnpm exec cf deploy --prebuilt --force` in `apps/agent`. `--force` lets the upload pass after a secret change marks the Worker as edited through the API; secrets survive every deploy. The trigger lives in Cloudflare, not in this repository. GitHub Actions (`commit-ci.yml`) runs on pull requests only.
 
-If Void cannot upload `ANALYTICS_SQL` because the Worker has secrets, run `pnpm build`, then `pnpm exec cf deploy --prebuilt` in `apps/agent`. Set secrets with `void secret put`.
+To deploy by hand, run `pnpm build`, then `pnpm exec cf deploy --prebuilt` in `apps/agent`; `void deploy` cannot upload `ANALYTICS_SQL` while the Worker has secrets. Do not deploy by hand while a pushed commit is building. Set secrets with `void secret put`.
 
 A busy Durable Object keeps its old code for up to 5 minutes; to switch at once, create a deployment of the new version with `--durable-objects-code-update-mode immediate`.
 
