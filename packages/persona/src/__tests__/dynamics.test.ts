@@ -185,11 +185,6 @@ describe("generation policy (actuation)", () => {
 		});
 	});
 
-	it("token budget", () => {
-		const p = policy({});
-		expect(p.maxOutputTokens).toBeGreaterThan(p.maxBubbles * p.length.max);
-	});
-
 	it("crisis", () => {
 		const p = policy({
 			crisis: true,

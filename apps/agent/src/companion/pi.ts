@@ -105,7 +105,7 @@ export function personaExtension(persona: Persona, run: Run) {
 							...v.parse(Payload, payload),
 							temperature: policy.temperature,
 							...(policy.reasoning === "none"
-								? { thinking: { type: "disabled" }, max_tokens: policy.maxOutputTokens }
+								? { thinking: { type: "disabled" } }
 								: { thinking: { type: "enabled" }, reasoning_effort: policy.reasoning }),
 						},
 					};

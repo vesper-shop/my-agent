@@ -7,6 +7,7 @@ import {
 	SEEN,
 	startDevServer,
 	startMockApis,
+	THOUGHT,
 	waitFor,
 	type DevServer,
 	type MockApis,
@@ -158,7 +159,7 @@ describe("telegram webhook", () => {
 		const request = bodies("/chat/completions").at(-1);
 		expect(request).toMatchObject({
 			temperature: expect.any(Number),
-			max_tokens: expect.any(Number),
+			max_tokens: expect.toSatisfy((n: number) => n >= THOUGHT),
 		});
 		expect(request).toHaveProperty("thinking");
 		const offered = JSON.stringify(request);

@@ -152,13 +152,12 @@ export const Completion = v.pipe(
 	v.parseJson(),
 	v.object({
 		messages: v.array(v.object({ role: v.string(), content: Content })),
-		thinking: v.nullish(v.object({ type: v.string() }), null),
 		max_tokens: v.nullish(v.number(), null),
 	}),
 );
 
-/** Tokens the mock model thinks before answering; like DeepSeek, thinking counts toward max_tokens. */
-const THOUGHT = 4096;
+/** Tokens the mock model thinks before answering. Like Command Code's DeepSeek, it thinks even when asked not to, and thinking counts toward max_tokens. */
+export const THOUGHT = 4096;
 
 const call = (index: number, name: string, args: object) => ({
 	index,
@@ -201,9 +200,8 @@ function next(last: { role: string; content: string } | undefined): Delta {
 }
 
 function completion(raw: string): string {
-	const { messages, thinking, max_tokens } = v.parse(Completion, raw);
-	const cut =
-		thinking !== null && thinking.type === "enabled" && max_tokens !== null && max_tokens < THOUGHT;
+	const { messages, max_tokens } = v.parse(Completion, raw);
+	const cut = max_tokens !== null && max_tokens < THOUGHT;
 	const delta: Delta = cut ? { reasoning_content: "想想" } : next(messages.at(-1));
 	const chunks = [{ role: "assistant", ...delta }, {}].map((d, i) => ({
 		id: "chatcmpl-e2e",

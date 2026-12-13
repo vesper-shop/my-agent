@@ -5,9 +5,7 @@ import type { Traits } from "./traits";
 
 export interface GenerationPolicy {
 	temperature: number;
-	maxOutputTokens: number;
 	reasoning: "none" | "low" | "medium";
-	reasoningTokens: number;
 	tier: "fast" | "main";
 	length: { min: number; max: number };
 	maxBubbles: number;
@@ -47,9 +45,6 @@ const STAGE_LENGTH: Record<Stage, number> = {
 	affective: 1.05,
 	stable: 1.1,
 };
-const TOKENS_PER_CHAR = 1.3;
-const TOOL_CALL_OVERHEAD = 60;
-const DRAFT_CHARS = 500;
 
 export function generationPolicy(x: ExpressionInput): GenerationPolicy {
 	const because: string[] = [];
@@ -91,19 +86,11 @@ export function generationPolicy(x: ExpressionInput): GenerationPolicy {
 		reasoning = "medium";
 		because.push(x.crisis ? "crisis: user may be in danger" : "user needs care");
 	}
-	const reasoningTokens = { none: 0, low: 512, medium: 2048 }[reasoning];
 	const tier =
 		!x.stakes && !x.crisis && (x.alertness === "sleepy" || x.alertness === "asleep")
 			? "fast"
 			: "main";
 
-	const maxOutputTokens = Math.round(
-		reasoningTokens +
-			maxBubbles * (length.max * TOKENS_PER_CHAR + TOOL_CALL_OVERHEAD) +
-			DRAFT_CHARS * TOKENS_PER_CHAR +
-			3 * TOOL_CALL_OVERHEAD +
-			200,
-	);
 	because.push(
 		`energy ${round2(energy)}`,
 		`arousal ${round2(x.arousal)}`,
@@ -111,9 +98,7 @@ export function generationPolicy(x: ExpressionInput): GenerationPolicy {
 	);
 	return {
 		temperature,
-		maxOutputTokens,
 		reasoning,
-		reasoningTokens,
 		tier,
 		length,
 		maxBubbles,

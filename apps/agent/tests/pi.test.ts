@@ -297,7 +297,7 @@ describe("pi extensions", () => {
 			expect(await ask()).toMatchObject({ status: "done" });
 			expect(body(1)).toMatchObject({
 				thinking: { type: "disabled" },
-				max_tokens: asleep.maxOutputTokens,
+				max_tokens: model.maxTokens,
 			});
 			expect(body(1)).not.toHaveProperty("reasoning_effort");
 
