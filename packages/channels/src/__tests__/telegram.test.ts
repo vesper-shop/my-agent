@@ -401,6 +401,7 @@ describe("telegram commands", () => {
 			commands: [
 				{ command: "status", description: "查看模型、作息与待办任务" },
 				{ command: "help", description: "列出可用命令" },
+				{ command: "x", description: "获取 X 登录链接" },
 			],
 			scope: { type: "chat", chat_id: 42 },
 		});

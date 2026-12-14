@@ -3,7 +3,11 @@ import type { InboundCommand, InboundMessage } from "@my-agent/channels";
 
 const receive = vi.fn();
 const status = vi.fn(async () => "模型：m");
-const get = vi.fn(() => ({ receive, status }));
+const xLogin = vi.fn(
+	async (redirect: string) => `https://x.com/i/oauth2/authorize?redirect_uri=${redirect}`,
+);
+const get = vi.fn(() => ({ receive, status, xLogin }));
+const ORIGIN = "https://agent.example";
 const send = vi.fn();
 
 vi.mock("cloudflare:workers", () => ({ waitUntil: (work: Promise<void>) => work }));
@@ -37,26 +41,26 @@ describe("deliver", () => {
 	beforeEach(() => vi.clearAllMocks());
 
 	it("owner", async () => {
-		await deliver(message("42"));
+		await deliver(message("42"), ORIGIN);
 		expect(get).toHaveBeenCalledWith("me");
 		expect(receive).toHaveBeenCalledWith(message("42"));
 	});
 
 	it("listed group", async () => {
-		await deliver(message("7", "-100", false));
-		await deliver(message("42", "-100", false));
+		await deliver(message("7", "-100", false), ORIGIN);
+		await deliver(message("42", "-100", false), ORIGIN);
 		expect(get.mock.calls).toEqual([["group"], ["group"]]);
 	});
 
 	it("unlisted group", async () => {
-		await deliver(message("42", "-200", false));
+		await deliver(message("42", "-200", false), ORIGIN);
 		expect(get).not.toHaveBeenCalled();
-		await deliver(message("42", "-200", true));
+		await deliver(message("42", "-200", true), ORIGIN);
 		expect(get).toHaveBeenCalledWith("me");
 	});
 
 	it("drops strangers", async () => {
-		await deliver(message("7"));
+		await deliver(message("7"), ORIGIN);
 		expect(get).not.toHaveBeenCalled();
 	});
 
@@ -70,16 +74,27 @@ describe("deliver", () => {
 	});
 
 	it("answers commands without waking the companion", async () => {
-		await deliver(command("status"));
+		await deliver(command("status"), ORIGIN);
 		expect(get).toHaveBeenCalledWith("me");
 		expect(send).toHaveBeenLastCalledWith({ chatId: "42", replyTo: null }, "模型：m", null);
-		await deliver(command("help"));
+		await deliver(command("help"), ORIGIN);
 		expect(send.mock.lastCall?.[1]).toContain("/status");
 		expect(receive).not.toHaveBeenCalled();
 	});
 
+	it("answers /x with the X sign-in link, or says X is not set up", async () => {
+		await deliver(command("x"), ORIGIN);
+		expect(xLogin).toHaveBeenCalledWith("https://agent.example/x/callback");
+		await vi.waitFor(() =>
+			expect(send.mock.lastCall?.[1]).toContain("https://x.com/i/oauth2/authorize"),
+		);
+		xLogin.mockRejectedValueOnce(new Error("X is not configured for this principal"));
+		await deliver(command("x"), ORIGIN);
+		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有配置 X。"));
+	});
+
 	it("drops commands from a sender not in OWNERS", async () => {
-		await deliver(command("status", "7"));
+		await deliver(command("status", "7"), ORIGIN);
 		expect(get).not.toHaveBeenCalled();
 		expect(send).not.toHaveBeenCalled();
 	});

@@ -6,7 +6,7 @@
 
 ```text
 apps/agent/                  # Void app on a Worker: wiring only
-├── routes/                  # /health, /webhooks/{telegram,feishu}, /x/{login,callback}, /api/presence
+├── routes/                  # /health, /webhooks/{telegram,feishu}, /x/callback
 ├── email/inbox.ts           # Mail → principal → Companion
 ├── durable-objects/
 │   └── companion.ts         # One Companion per principal: modules, jobs, the turn
@@ -80,13 +80,11 @@ Every input takes one path: event → `events` → `turn` → tools.
 - Telegram groups: a group in `OWNERS` is its own relationship; elsewhere only an `OWNERS` sender's addressed messages count. Bots are dropped. Feishu: direct chats only.
 - In groups the owner's own messages read as `ta：…`, everyone else's with their names.
 - Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`); `look` gets a JPEG ≤ 1024 px from `IMAGES`. Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.
-- Owner commands: `/status` and `/help` from a Telegram user in `OWNERS` become an `InboundCommand`; ingress answers it at once (`Companion.status()`), outside the queue, the model and the transcript. Anyone else's `/…` is an ordinary message. The command menu is registered for those users' chats only.
+- Owner commands: `/status`, `/help` and `/x` from a Telegram user in `OWNERS` become an `InboundCommand`; ingress answers it at once (`Companion.status()`, or for `/x` the X sign-in link from `Companion.xLogin`), outside the queue, the model and the transcript. Anyone else's `/…` is an ordinary message. The command menu is registered for those users' chats only.
 
-## Presence API
+## Presence
 
-Routes under `/api` share `routes/api/_middleware.ts`: it takes a Bearer token, asks Vesper (`VESPER_API_BASE`) whose it is, and lets it through only when that holder is the `owner` of a workspace that `OWNERS` maps as `vesper:<workspace id>`; the principal goes on to the route as `c.get("principal")`. Anything else is 401. Clients sign in at Vesper with OAuth 2.1 (PKCE) or use a personal token.
-
-`GET /api/presence` returns her outward state as JSON for clients that show her, such as a desktop pet. The persona gives `name`, `alertness`, `tiredness`, `sleepUntil`, `mood` (PAD plus its octant word and strength), `emotions` (kind and intensity, strongest first, no causes), `stress`, `drives`, `relationship` (stage, intimacy, trust), `tendency` and `mode`; each module with a `presence` adds its own key (`life.doing`: the block she is in, or `null`); the Companion adds `replying`. Words, memory, mail, plans and traits stay private. Clients poll; there is no push.
+`Companion.presence()` composes her outward state for clients that show her, such as a desktop pet; no route serves it until such a client exists, so the agent has no HTTP API and is not a my-auth resource. The persona gives `name`, `alertness`, `tiredness`, `sleepUntil`, `mood` (PAD plus its octant word and strength), `emotions` (kind and intensity, strongest first, no causes), `stress`, `drives`, `relationship` (stage, intimacy, trust), `tendency` and `mode`; each module with a `presence` adds its own key (`life.doing`: the block she is in, or `null`); the Companion adds `replying`. Words, memory, mail, plans and traits stay private.
 
 ## Storage
 

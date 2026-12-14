@@ -94,6 +94,7 @@ export type InboundMessage = v.InferOutput<typeof InboundMessage>;
 export const COMMANDS = {
 	status: "查看模型、作息与待办任务",
 	help: "列出可用命令",
+	x: "获取 X 登录链接",
 } as const;
 export type Command = keyof typeof COMMANDS;
 

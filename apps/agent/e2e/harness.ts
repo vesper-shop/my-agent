@@ -33,11 +33,6 @@ export interface SignedRequest {
 export const RECALLED = "对方养了一只叫团子的猫";
 const WEBP = "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=";
 export const SEEN = "一只举牌的猫";
-const HOLDERS: Record<string, [string, string]> = {
-	"Bearer vsp_owner": ["ws_e2e", "owner"],
-	"Bearer vsp_member": ["ws_e2e", "editor"],
-	"Bearer vsp_stranger": ["ws_other", "owner"],
-};
 
 function nowledge(tools: string[]) {
 	const server = new McpServer({ name: "nowledge-e2e", version: "1.0.0" });
@@ -77,13 +72,6 @@ export async function startMockApis(): Promise<MockApis> {
 			if (pathname.endsWith("/images/generations")) {
 				res.setHeader("content-type", "application/json");
 				res.end(JSON.stringify({ data: [{ b64_json: btoa("e2e-jpeg") }] }));
-				return;
-			}
-			if (pathname === "/api/workspace") {
-				const holder = HOLDERS[String(req.headers.authorization)];
-				res.statusCode = holder ? 200 : 401;
-				res.setHeader("content-type", "application/json");
-				res.end(JSON.stringify(holder ? { workspace: { id: holder[0] }, role: holder[1] } : {}));
 				return;
 			}
 			if (pathname === "/api/entries/documents") {

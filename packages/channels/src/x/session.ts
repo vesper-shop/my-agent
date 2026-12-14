@@ -41,13 +41,13 @@ export function createXSession({ client, handle, load, save, clock }: XSessionOp
 		async finish(redirect, state, code) {
 			const { pending } = current();
 			if (pending === null || pending.state !== state)
-				return { user: null, refused: "This sign-in link is stale; open /x/login again" };
+				return { user: null, refused: "This sign-in link is stale; send /x again" };
 			const tokens = await exchange(client, redirect, code, pending.verifier, clock());
 			const me = await whoami(tokens.access);
 			if (me.username.toLowerCase() !== handle.toLowerCase())
 				return {
 					user: null,
-					refused: `Signed in as @${me.username}, not @${handle}. Switch X to @${handle} and open /x/login again`,
+					refused: `Signed in as @${me.username}, not @${handle}. Switch X to @${handle} and send /x again`,
 				};
 			save({ pending: null, tokens, user: me.id });
 			return { user: me.username, refused: null };

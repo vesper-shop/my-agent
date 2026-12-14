@@ -12,22 +12,22 @@ Built with Void, deployed as a Worker to our own Cloudflare account.
 
 Declared in `apps/agent/env.ts`. Local values in `apps/agent/.env` (gitignored); production values via `pnpm exec void secret put <KEY>`.
 
-| Key                                                                                                | Purpose                                                                                |
-| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `OWNERS`                                                                                           | Identity → principal, e.g. `{"telegram:123":"me","email:inbox@…":"me"}`                |
-| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`                                                    | Telegram bot; the secret is `setWebhook`'s `secret_token`                              |
-| `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_VERIFICATION_TOKEN`, `FEISHU_ENCRYPT_KEY` (optional) | Feishu custom app                                                                      |
-| `NMEM_API_URL`, `NMEM_API_KEY`, `NMEM_SPACE`                                                       | Nowledge Mem and the Companion's own space                                             |
-| `CF_AIG_TOKEN`                                                                                     | AI Gateway token for chat and the appetite meters                                      |
-| `X_CLIENT_ID`, `X_CLIENT_SECRET` (optional)                                                        | OAuth 2.0 client of her X app; without them, no X tools                                |
-| `VESPER_TOKEN` (optional)                                                                          | Their Vesper personal token, scope `entries:read` only; without it, no `their_journal` |
-| `TELEGRAM_API_ROOT`, `FEISHU_API_BASE`, `MODEL_API_BASE`, `REPLY_PACING`                           | Defaults; e2e points them at mocks and turns pacing off                                |
+| Key                                                                                                | Purpose                                                                          |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `OWNERS`                                                                                           | Identity → principal, e.g. `{"telegram:123":"me","email:inbox@…":"me"}`          |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`                                                    | Telegram bot; the secret is `setWebhook`'s `secret_token`                        |
+| `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_VERIFICATION_TOKEN`, `FEISHU_ENCRYPT_KEY` (optional) | Feishu custom app                                                                |
+| `NMEM_API_URL`, `NMEM_API_KEY`, `NMEM_SPACE`                                                       | Nowledge Mem and the Companion's own space                                       |
+| `CF_AIG_TOKEN`                                                                                     | AI Gateway token for chat and the appetite meters                                |
+| `X_CLIENT_ID`, `X_CLIENT_SECRET` (optional)                                                        | OAuth 2.0 client of her X app; without them, no X tools                          |
+| `VESPER_TOKEN` (optional)                                                                          | Their my-auth personal token (`mat_`) for Vesper; without it, no `their_journal` |
+| `TELEGRAM_API_ROOT`, `FEISHU_API_BASE`, `MODEL_API_BASE`, `REPLY_PACING`                           | Defaults; e2e points them at mocks and turns pacing off                          |
 
-`OWNERS` may also map `vesper:<workspace id>` to a principal: a Vesper token of that workspace's owner may then use `/api/*`. A channel without its keys answers 404. A group or channel id in `OWNERS` makes it its own relationship. `character.md`, `follow.json`, `social.json` and the sticker catalog are bundled at build time.
+A channel without its keys answers 404. A group or channel id in `OWNERS` makes it its own relationship. `character.md`, `follow.json`, `social.json` and the sticker catalog are bundled at build time.
 
 ## X
 
-She posts as the handle `social.json`'s `x` gives her principal, through X API v2 with an OAuth 2.0 user token. In the developer console: Web App (confidential client), Read and write, callback `https://agent.yiming1234.cn/x/callback`. Put the client id and secret with `void secret put`, open `https://agent.yiming1234.cn/x/login?principal=me` and sign in as her; the callback refuses any other account. The Companion stores and refreshes the tokens; sign in again if the chain breaks. Reading X stays free: FxTwitter, then vxTwitter, then oEmbed.
+She posts as the handle `social.json`'s `x` gives her principal, through X API v2 with an OAuth 2.0 user token. In the developer console: Web App (confidential client), Read and write, callback `https://agent.yiming1234.cn/x/callback`. Put the client id and secret with `void secret put`, send `/x` to the bot from an owner's Telegram account, open the link it answers with and sign in as her; the callback refuses any other account. The Companion stores and refreshes the tokens; sign in again if the chain breaks. Reading X stays free: FxTwitter, then vxTwitter, then oEmbed.
 
 `social.json`'s `channel` names the Telegram channel she may post in; make the bot its admin with the right to post. Public posts need Jev, so with `MODEL_API_BASE` set (e2e) the publish gate holds everything.
 
@@ -52,7 +52,7 @@ curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
 
 For comments on channel posts, link a discussion group, make the bot its admin and add the channel id to `OWNERS`.
 
-Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status` and `/help`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
+Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status`, `/help` and `/x`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
 
 ## Feishu
 

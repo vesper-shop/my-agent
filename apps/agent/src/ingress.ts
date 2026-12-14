@@ -8,16 +8,25 @@ const HELP = Object.entries(COMMANDS)
 	.map(([name, description]) => `/${name} — ${description}`)
 	.join("\n");
 
-async function answer(principal: string, command: InboundCommand) {
-	const text = command.name === "help" ? HELP : await Companion.get(principal).status();
+async function answer(principal: string, command: InboundCommand, origin: string) {
+	const companion = Companion.get(principal);
+	const text =
+		command.name === "help"
+			? HELP
+			: command.name === "status"
+				? await companion.status()
+				: await companion.xLogin(`${origin}/x/callback`).catch(() => "这个账号没有配置 X。");
 	await channel(command.channel).send(command.address, text, null);
 }
 
-export async function deliver(message: InboundMessage | InboundCommand): Promise<void> {
+export async function deliver(
+	message: InboundMessage | InboundCommand,
+	origin: string,
+): Promise<void> {
 	const sender = `${message.channel}:${message.senderId}`;
 	if (message.kind === "command") {
 		const owner = env.OWNERS[sender];
-		if (owner) waitUntil(answer(owner, message));
+		if (owner) waitUntil(answer(owner, message, origin));
 		return;
 	}
 	const chat = message.kind === "reaction" ? null : `${message.channel}:${message.address.chatId}`;
