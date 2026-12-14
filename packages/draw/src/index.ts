@@ -50,7 +50,6 @@ export function createDraw({ sql, clock, timezone, generate, show, here }: DrawO
 		name: "draw",
 		prompt: null,
 		brief: null,
-		presence: null,
 		picture(id) {
 			const found = kept(id);
 			return found === null ? null : found.image;

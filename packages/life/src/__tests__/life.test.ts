@@ -54,16 +54,6 @@ describe("life", () => {
 		expect(life.brief()).toContain("10 分钟后要去散步");
 	});
 
-	it("presence", async () => {
-		const { life, tool, at } = setup([0, 0.9, 0, 0.9, 0, 0.9]);
-		expect(life.presence()).toEqual({ doing: null });
-		await tool("plan_day").execute({ blocks });
-		at("15:00", 0);
-		expect(life.presence()).toEqual({ doing: blocks[1] });
-		at("13:00", 0);
-		expect(life.presence()).toEqual({ doing: null });
-	});
-
 	it("delay", async () => {
 		const { life, tool, at } = setup([0, 0.9, 0, 0.9, 0, 0.9, 0.5, 0.5, 0.5]);
 		await tool("plan_day").execute({ blocks });

@@ -43,7 +43,6 @@ export function createMemory(options: MemoryOptions): Memory {
 		weigh: lasting.weigh,
 		prompt: lasting.prompt,
 		brief: lasting.brief,
-		presence: null,
 		them: lasting.them,
 		async nightly() {
 			const { days, week } = await diary.nightly();

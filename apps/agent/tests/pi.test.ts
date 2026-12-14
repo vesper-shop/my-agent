@@ -37,7 +37,6 @@ function memory(noted: string[]): Module {
 		],
 		prompt: async () => "## 你给自己记的事\n- 明天问面试",
 		brief: () => "## 想起来的事\n- 猫叫豆豆",
-		presence: null,
 	};
 }
 
@@ -317,9 +316,7 @@ describe("pi extensions", () => {
 			}),
 		);
 		registry.install(failuresExtension);
-		registry.install(
-			moduleExtension({ name: "bare", tools: [], prompt: null, brief: null, presence: null }),
-		);
+		registry.install(moduleExtension({ name: "bare", tools: [], prompt: null, brief: null }));
 		const { models, model } = openAiCompatible(`${base}/v1`);
 		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
 		const root = await harness.root(context, {

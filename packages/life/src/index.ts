@@ -1,4 +1,4 @@
-import { MINUTE, minutesOf, zone, type Json, type Module, type Sql } from "@my-agent/core";
+import { MINUTE, minutesOf, zone, type Module, type Sql } from "@my-agent/core";
 import { createStore, line, thread } from "./store";
 import { lifeTools } from "./tools";
 
@@ -10,7 +10,6 @@ export interface LifeOptions {
 }
 
 export interface Life extends Module {
-	presence(): Json;
 	prompt(): string;
 	brief(): string;
 	due(): boolean;
@@ -39,12 +38,6 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 
 	return {
 		name: "life",
-		presence() {
-			const current = block();
-			if (!current) return { doing: null };
-			const { start, end, what, place, phone } = current;
-			return { doing: { start, end, what, place, phone } };
-		},
 		delay(engaged) {
 			const at = local.minutes(clock());
 			const current = block();

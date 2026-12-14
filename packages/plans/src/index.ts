@@ -31,7 +31,6 @@ export function createPlans({ sql, clock, timezone, theirs, decide, wake }: Plan
 		weigh: (said) => agenda.weigh(said),
 		prompt: null,
 		brief: () => agenda.brief(),
-		presence: null,
 		async due() {
 			const now = clock();
 			const due = [mine.due(now), agenda.due(now)].filter((text) => text !== null);

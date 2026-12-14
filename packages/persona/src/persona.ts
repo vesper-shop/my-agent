@@ -5,7 +5,6 @@ import { parseCharacter, type Character, type Entry } from "./character";
 import * as engine from "./engine";
 import type { Snapshot, Turn, View } from "./engine";
 import { segment, type GenerationPolicy } from "./expression";
-import { presence, type Presence } from "./presence";
 import type { Decide } from "@my-agent/decide";
 import { fromAnswers, parsePerception, PERCEPTION, perceptionState, type Gesture } from "./sense";
 import { deriveTraits, type Traits } from "./traits";
@@ -72,7 +71,6 @@ export interface Persona {
 	browse(): Promise<boolean>;
 	awake(): Promise<boolean>;
 	inspect(): Promise<Inspection>;
-	presence(): Promise<Presence>;
 }
 
 const unit = v.pipe(v.number(), v.minValue(-1), v.maxValue(1));
@@ -341,10 +339,6 @@ export function createPersona(options: PersonaOptions): Persona {
 		async inspect() {
 			const s = await current();
 			return { snapshot: s, ...engine.view(e, s), policy: engine.policy(e, s), traits: e.traits };
-		},
-		async presence() {
-			const s = await current();
-			return presence(e.character.name, s, engine.view(e, s));
 		},
 	};
 }

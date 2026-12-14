@@ -68,7 +68,6 @@ export function createSocial({
 		name: "social",
 		prompt: x || channel ? () => posting(self) : null,
 		brief: null,
-		presence: null,
 		tools: [
 			...only(place, ["direct"], x ? xTools({ ...shared, api: x.api, handle: x.handle }) : []),
 			...only(place, ["direct"], channel ? channelTools({ ...shared, ...channel }) : []),
