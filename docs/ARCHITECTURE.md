@@ -42,7 +42,7 @@ packages/
 └── core/          # Tool, Module, Json, Sql, time zones, text checks
 ```
 
-Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section, a per-turn `brief` or an outward `presence` is a `Module`; `pi.ts` mounts them all. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
+Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section, a per-turn `brief` or an outward `presence` is a `Module`; `pi.ts` mounts them all. A `Tool` with `ends` (`zzz`) ends the run. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
 
 ## Flow
 

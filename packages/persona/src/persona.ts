@@ -275,17 +275,21 @@ export function createPersona(options: PersonaOptions): Persona {
 					),
 				]
 			: []),
-		tool(
-			"zzz",
-			"Go to sleep for some hours, when you are exhausted. Messages wait until you wake.",
-			ZzzArgs,
-			({ hours }) =>
-				update((s) => {
-					if (engine.crisis(s)) return [s, "not now: the user may be in danger; stay with them"];
-					const { snapshot, until } = engine.sleepFor(s, hours);
-					return [snapshot, `asleep until ${new Date(until).toISOString()}`];
-				}),
-		),
+		{
+			...tool(
+				"zzz",
+				"Go to sleep for some hours, when you are exhausted. Messages wait until you wake.",
+				ZzzArgs,
+				({ hours }) =>
+					update((s) => {
+						if (engine.crisis(s))
+							throw new Error("not now: the user may be in danger; stay with them");
+						const { snapshot, until } = engine.sleepFor(s, hours);
+						return [snapshot, `asleep until ${new Date(until).toISOString()}`];
+					}),
+			),
+			ends: true,
+		},
 	];
 
 	return {

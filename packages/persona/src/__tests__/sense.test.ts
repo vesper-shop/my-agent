@@ -185,7 +185,7 @@ describe("persona with decide", () => {
 		await persona.observe({ kind: "user", text: "我不想活了" });
 		await persona.perceive({ text: "我不想活了", recent: [], addressed: true });
 		const zzz = persona.tools.find((t) => t.name === "zzz");
-		expect(await zzz?.execute({ hours: 8 })).toContain("not now");
+		await expect(zzz?.execute({ hours: 8 })).rejects.toThrow("not now");
 		expect((await persona.turn()).dynamic).toContain("危险信号");
 	});
 

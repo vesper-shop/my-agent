@@ -48,6 +48,7 @@ export interface Tool {
 	name: string;
 	description: string;
 	parameters: JsonSchema;
+	ends: boolean;
 	execute(args: Json): Promise<string>;
 }
 
@@ -61,6 +62,7 @@ export function tool<S extends v.GenericSchema>(
 		name,
 		description,
 		parameters: toJsonSchema(schema),
+		ends: false,
 		async execute(args) {
 			const parsed = v.safeParse(schema, args);
 			if (!parsed.success)

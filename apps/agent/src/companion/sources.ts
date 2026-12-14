@@ -114,7 +114,6 @@ export function reminisce(options: ReminisceOptions): Feed {
 
 export interface ShareOptions {
 	open: () => string[];
-	posted: () => string[];
 	awake: () => Promise<boolean>;
 	arrive: Arrive;
 	timezone: string;
@@ -132,19 +131,11 @@ export function share(options: ShareOptions): Feed {
 		async (now) => {
 			const open = options.open();
 			if (!open.length) return;
-			const posted = options.posted();
 			await options.arrive(
 				[
 					{
 						id: `share:${day(now)}`,
-						text: [
-							`（今天还没自己发过帖：${open.join("、")}。想想今天有没有想让别人看到的：在做的事、吃了什么、看到了什么，想配图就先 draw 一张像素画或简笔画，尽量不用实物照片，也别写具体地名。有就发一条，没有就算了，也不用跟ta提。）`,
-							...(posted.length
-								? [
-										`你最近发过：\n${posted.map((p) => `- ${p}`).join("\n")}\n别再写同一类事：换个题材，也换个写法。`,
-									]
-								: []),
-						].join("\n"),
+						text: `（今天还没自己发过帖：${open.join("、")}。想想今天有没有想让别人看到的，有就发一条，没有就算了，也不用跟ta提。）`,
 						at: now,
 						quiet: true,
 					},

@@ -3,7 +3,7 @@ import { tool, type Tool } from "@my-agent/core";
 import * as v from "valibot";
 import type { Ledger } from "./ledger";
 import type { Review } from "./review";
-import { Attached, declined, missing, posting, turnedDown, unfit, WITH_PICTURE } from "./limits";
+import { Attached, declined, missing, turnedDown, unfit, WITH_PICTURE } from "./limits";
 import { ON_REQUEST, type Quota } from "./quota";
 
 export interface XToolsOptions {
@@ -12,7 +12,6 @@ export interface XToolsOptions {
 	review: Review;
 	quota: Quota;
 	handle: string;
-	self: string;
 	clock: () => number;
 	picture: (id: number) => Blob | null;
 }
@@ -23,14 +22,13 @@ export function xTools({
 	review,
 	quota,
 	handle,
-	self,
 	clock,
 	picture,
 }: XToolsOptions): Tool[] {
 	return [
 		tool(
 			"tweet",
-			`Post on X as yourself (@${handle}). One call is one whole post: never a thread, never a series, never a reply to anyone. At most one of your own a day: something from your day that stands alone and does not talk to them. ${WITH_PICTURE} ${ON_REQUEST} ${posting(self)} If nothing comes to you, do not post.`,
+			`Post on X as yourself (@${handle}). One call is one whole post: never a thread, never a series, never a reply to anyone. At most one of your own a day: something from your day that stands alone and does not talk to them. ${WITH_PICTURE} ${ON_REQUEST} Write it the way 发帖 says. If nothing comes to you, do not post.`,
 			v.object({ text: v.pipe(v.string(), v.nonEmpty()), picture: Attached }),
 			async ({ text, picture: shown }) => {
 				const now = clock();

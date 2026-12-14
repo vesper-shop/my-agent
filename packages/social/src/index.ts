@@ -4,6 +4,7 @@ import type { Module, Sql, Tool } from "@my-agent/core";
 import { createLedger } from "./ledger";
 import { createQuota } from "./quota";
 import { createReview } from "./review";
+import { posting } from "./limits";
 import { channelTools } from "./telegram";
 import { xTools } from "./x";
 
@@ -44,7 +45,6 @@ export interface SocialOptions {
 export interface Social extends Module {
 	mine(origin: string): boolean;
 	open(): string[];
-	posted(): string[];
 }
 
 export function createSocial({
@@ -63,10 +63,10 @@ export function createSocial({
 	const ledger = createLedger(sql);
 	const review = createReview(decide, them, ledger.recent);
 	const quota = createQuota(ledger, answering, clock, timezone);
-	const shared = { ledger, review, quota, clock, self, picture };
+	const shared = { ledger, review, quota, clock, picture };
 	return {
 		name: "social",
-		prompt: null,
+		prompt: x || channel ? () => posting(self) : null,
 		brief: null,
 		presence: null,
 		tools: [
@@ -74,7 +74,6 @@ export function createSocial({
 			...only(place, ["direct"], channel ? channelTools({ ...shared, ...channel }) : []),
 		],
 		mine: (origin) => ledger.mine("channel", origin),
-		posted: () => ledger.recent(),
 		open: () => [
 			...(x && quota.free(["post"]) ? [`X（@${x.handle}，用 tweet）`] : []),
 			...(channel && quota.free(["channel"]) ? [`频道 ${channel.name}（用 channel_post）`] : []),

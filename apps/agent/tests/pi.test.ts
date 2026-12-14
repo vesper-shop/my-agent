@@ -162,6 +162,45 @@ describe("pi extensions", () => {
 		expect(events.replying()).toBe(false);
 	});
 
+	it("sleep ends the run", async () => {
+		const faux = fauxProvider();
+		const models = createModels();
+		models.setProvider(faux.provider);
+		const persona = createPersona({
+			character,
+			theirs: null,
+			store: { load: async () => null, save: async () => {} },
+			decide: null,
+			say: async () => {},
+			room: () => "chat",
+			clock: Date.now,
+			random: () => 0.5,
+		});
+		const registry = createRegistry();
+		registry.install(
+			personaExtension(persona, { replying: () => false, answer: () => null, settle: () => {} }),
+		);
+		let asked = 0;
+		const zzz = () => {
+			asked += 1;
+			return fauxAssistantMessage([fauxToolCall("zzz", { hours: 1 })], { stopReason: "toolUse" });
+		};
+		faux.setResponses([zzz, zzz, fauxAssistantMessage("")]);
+		const harness = await Harness.open(
+			new MemoryStorage(),
+			{ models, registry, settings: { toolExecution: "sequential" } },
+			context,
+		);
+		const model = faux.getModel();
+		const root = await harness.root(context, {
+			agent: { model: { provider: model.provider, modelId: model.id } },
+		});
+		const submission = await root.submit({ type: "input", content: "（收到一封邮件）" }, context);
+		expect(await submission.wait(context)).toMatchObject({ status: "done" });
+		await harness.close(context);
+		expect(asked).toBe(1);
+	});
+
 	it("refused text continues the run", async () => {
 		const faux = fauxProvider();
 		const models = createModels();

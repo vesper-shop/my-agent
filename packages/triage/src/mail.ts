@@ -38,7 +38,6 @@ const KINDS = {
 	work: "工作",
 	parcel: "包裹",
 	money: "账单",
-	security: "账号安全",
 	travel: "出行",
 	appointment: "预约",
 	official: "证件政务",
@@ -57,7 +56,6 @@ const QUESTIONS: Questions = {
 			work: "Interviews, offers, applications, recruiters, colleagues or clients",
 			parcel: "A parcel shipped, out for delivery, delivered, held or waiting for pickup",
 			money: "A bill, failed payment, renewal charge, refund or bank notice",
-			security: "A sign-in alert, verification code or password reset",
 			travel: "A flight, train or hotel booking, a change, cancellation or check-in",
 			appointment: "A booking, appointment, invitation or schedule change to confirm or attend",
 			official: "Visa, immigration, tax, government, legal, insurance, landlord or rent",
@@ -66,7 +64,7 @@ const QUESTIONS: Questions = {
 			personal: "A real person writing to them, or a reply they are waiting for",
 			action: "Anything else asking them to reply, decide, pay, sign, book or show up",
 			silent:
-				"Ads, promotions, newsletters, social notifications, receipts, digests, nothing to do",
+				"An echo of something they just did themselves (a verification code, sign-in link or alert, passkey or password change), ads, promotions, newsletters, social notifications, receipts, digests, nothing to do",
 		},
 	},
 };
@@ -76,7 +74,6 @@ const Answers = v.object({
 		"work",
 		"parcel",
 		"money",
-		"security",
 		"travel",
 		"appointment",
 		"official",

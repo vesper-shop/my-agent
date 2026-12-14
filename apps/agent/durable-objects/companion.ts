@@ -291,7 +291,6 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		}),
 		share({
 			open: () => this.social.open(),
-			posted: () => this.social.posted(),
 			awake: () => this.persona.awake(),
 			arrive: this.arrive,
 			timezone: this.timezone,

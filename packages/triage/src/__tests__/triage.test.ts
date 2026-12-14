@@ -43,7 +43,6 @@ const kinds = [
 	"work",
 	"parcel",
 	"money",
-	"security",
 	"travel",
 	"appointment",
 	"official",

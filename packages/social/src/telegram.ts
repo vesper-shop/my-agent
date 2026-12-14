@@ -2,13 +2,12 @@ import type { Published } from "@my-agent/channels";
 import { tool, type Tool } from "@my-agent/core";
 import * as v from "valibot";
 import type { Ledger } from "./ledger";
-import { Attached, declined, missing, posting, turnedDown, unfit, WITH_PICTURE } from "./limits";
+import { Attached, declined, missing, turnedDown, unfit, WITH_PICTURE } from "./limits";
 import { ON_REQUEST, type Quota } from "./quota";
 import type { Review } from "./review";
 
 export interface ChannelToolsOptions {
 	name: string;
-	self: string;
 	post: (text: string, image: Blob | null) => Promise<Published>;
 	picture: (id: number) => Blob | null;
 	ledger: Ledger;
@@ -19,7 +18,6 @@ export interface ChannelToolsOptions {
 
 export function channelTools({
 	name,
-	self,
 	post,
 	ledger,
 	review,
@@ -30,7 +28,7 @@ export function channelTools({
 	return [
 		tool(
 			"channel_post",
-			`Post in their Telegram channel ${name}, where their followers read. It is their space: post only something of your own you would like their readers to see. One call is one whole post, at most one of your own a day. ${WITH_PICTURE} ${ON_REQUEST} ${posting(self)} If nothing comes to you, do not post.`,
+			`Post in their Telegram channel ${name}, where their followers read. It is their space: post only something of your own you would like their readers to see. One call is one whole post, at most one of your own a day. ${WITH_PICTURE} ${ON_REQUEST} Write it the way 发帖 says. If nothing comes to you, do not post.`,
 			v.object({ text: v.pipe(v.string(), v.nonEmpty()), picture: Attached }),
 			async ({ text, picture: id }) => {
 				const bad = unfit(text);

@@ -18,7 +18,10 @@ const piTool = (tool: Tool) =>
 		name: tool.name,
 		description: tool.description,
 		parameters: unsafe<Json>({ ...tool.parameters }),
-		execute: async (args) => ({ output: [{ type: "text", text: await tool.execute(args) }] }),
+		execute: async (args) => ({
+			output: [{ type: "text", text: await tool.execute(args) }],
+			control: { terminate: tool.ends },
+		}),
 	});
 
 export interface Gestures {

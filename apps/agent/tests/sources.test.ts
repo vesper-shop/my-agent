@@ -132,7 +132,6 @@ describe("daily feeds", () => {
 		let awake = false;
 		const feed = share({
 			open: () => open,
-			posted: () => [],
 			awake: async () => awake,
 			arrive,
 			timezone: TZ,
@@ -150,37 +149,10 @@ describe("daily feeds", () => {
 				wake: true,
 			},
 		]);
-		expect(arrived).toMatchObject([
-			{ notices: [{ text: expect.not.stringContaining("最近发过") }] },
-		]);
 		open = [];
 		expect(await feed.due(Date.UTC(2026, 11, 2, 15, 30), memo)).toBe(false);
 		await feed.read(memo);
 		expect(arrived).toHaveLength(1);
-	});
-
-	it("share shows what she posted lately", async () => {
-		const { memo } = memory();
-		const { arrived, arrive } = inbox();
-		const feed = share({
-			open: () => ["X"],
-			posted: () => ["下雨天一个人去吃面", "今天下雨，喝了碗汤"],
-			awake: async () => true,
-			arrive,
-			timezone: TZ,
-		});
-		await feed.read(memo);
-		expect(arrived).toMatchObject([
-			{
-				notices: [
-					{
-						text: expect.stringContaining(
-							"你最近发过：\n- 下雨天一个人去吃面\n- 今天下雨，喝了碗汤\n别再写同一类事",
-						),
-					},
-				],
-			},
-		]);
 	});
 });
 
