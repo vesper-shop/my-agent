@@ -20,6 +20,7 @@ function setup(decide: Decide | null = null) {
 		react: async (_chat, messageId, reaction) => void reacted.push(`${messageId}:${reaction}`),
 		unsend: async () => {},
 		image: async () => new Blob(),
+		approve: async () => {},
 	};
 	const sql = nodeSql();
 	const conversation = createConversation({

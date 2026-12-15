@@ -184,6 +184,9 @@ type Delta =
 /** What the mock model does next: answer a user turn, or follow up on a tool it called. */
 function next(messages: { role: string; content: string }[]): Delta {
 	const last = messages.at(-1);
+	const first = messages[0];
+	if (first && first.content.includes("入群申请"))
+		return { content: first.content.slice(first.content.lastIndexOf("现在：") + 3) };
 	if (last && last.role === "tool") {
 		const drawn = /^picture (\d+) is ready/.exec(last.content);
 		if (drawn)

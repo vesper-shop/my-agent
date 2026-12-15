@@ -275,3 +275,43 @@ describe("status", () => {
 		expect(asked).toEqual(["api.fxtwitter.com", "api.vxtwitter.com", "publish.x.com"]);
 	});
 });
+
+describe("x follows", () => {
+	function lists(pages: Record<string, object>) {
+		const asked: string[] = [];
+		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+			const { pathname, searchParams } = new URL(new Request(input, init).url);
+			const key = `${pathname} ${searchParams.get("cursor")}`;
+			asked.push(key);
+			return Response.json(pages[key]);
+		});
+		return asked;
+	}
+	const user = (id: string, screen_name: string) => ({ id, screen_name });
+
+	it("pages through following, then followers", async () => {
+		const asked = lists({
+			"/2/profile/me/following null": { results: [user("1", "bob")], cursor: { bottom: "c1" } },
+			"/2/profile/me/following c1": { results: [], cursor: { bottom: "c2" } },
+			"/2/profile/me/followers null": {
+				results: [user("2", "carol"), user("3", "Alice")],
+				cursor: { bottom: "c3" },
+			},
+		});
+		expect(await createX().linked("me", "ALICE")).toEqual({ id: "3", handle: "Alice" });
+		expect(asked).toEqual([
+			"/2/profile/me/following null",
+			"/2/profile/me/following c1",
+			"/2/profile/me/followers null",
+		]);
+	});
+
+	it("stranger", async () => {
+		lists({
+			"/2/profile/me/following null": { results: [user("1", "bob")], cursor: { bottom: null } },
+			"/2/profile/me/followers null": { results: [user("1", "bob")], cursor: { bottom: "c1" } },
+			"/2/profile/me/followers c1": { results: [user("1", "bob")], cursor: { bottom: "c1" } },
+		});
+		expect(await createX().linked("me", "alice")).toBeNull();
+	});
+});

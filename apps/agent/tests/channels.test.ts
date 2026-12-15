@@ -37,6 +37,7 @@ function fakeAdapter(): ChannelAdapter {
 		react: async () => {},
 		unsend: async () => {},
 		image: async () => new Blob(),
+		approve: async () => {},
 	};
 	return {
 		channel,

@@ -125,6 +125,9 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 			});
 			return new Blob([bytes], { type: "image/jpeg" });
 		},
+		async approve(chatId, userId) {
+			await api.approveChatJoinRequest(chatId, Number(userId));
+		},
 	};
 
 	function attachment(message: Message): Attachment | null {
@@ -260,6 +263,17 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				replyTo: String(message.message_id),
 			});
 			if (said) return onMessage(said);
+		});
+		bot.on("chat_join_request", (ctx) => {
+			const { chat, from } = ctx.chatJoinRequest;
+			return onMessage({
+				kind: "join",
+				channel: "telegram",
+				senderId: String(from.id),
+				eventId: String(ctx.update.update_id),
+				chatId: String(chat.id),
+				name: [from.first_name, from.last_name].filter(Boolean).join(" "),
+			});
 		});
 		bot.on("message_reaction", (ctx) => {
 			const { user, chat, message_id, date } = ctx.messageReaction;

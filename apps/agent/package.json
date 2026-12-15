@@ -31,6 +31,7 @@
 		"@my-agent/decide": "workspace:*",
 		"@my-agent/draw": "workspace:*",
 		"@my-agent/events": "workspace:*",
+		"@my-agent/join": "workspace:*",
 		"@my-agent/journal": "workspace:*",
 		"@my-agent/life": "workspace:*",
 		"@my-agent/memory": "workspace:*",

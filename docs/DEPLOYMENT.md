@@ -47,12 +47,14 @@ Commit `apps/agent/void.lock.json`; never reorder or delete its migrations.
 curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
   -d url=https://agent.yiming1234.cn/webhooks/telegram \
   -d secret_token=$TELEGRAM_WEBHOOK_SECRET \
-  -d 'allowed_updates=["message","message_reaction"]'
+  -d 'allowed_updates=["message","message_reaction","chat_join_request"]'
 ```
 
 For comments on channel posts, link a discussion group, make the bot its admin and add the channel id to `OWNERS`.
 
-Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status`, `/help` and `/x`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
+To review who joins, give the bot the channel's "Add subscribers" right and share an invite link with "Request admin approval" on. `social.json` names the channel by its numeric id, so posting keeps working when it turns private or public.
+
+Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status`, `/help`, `/x` and `/members`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
 
 ## Feishu
 

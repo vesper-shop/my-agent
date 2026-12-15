@@ -230,6 +230,9 @@ importers:
       '@my-agent/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@my-agent/join':
+        specifier: workspace:*
+        version: link:../../packages/join
       '@my-agent/journal':
         specifier: workspace:*
         version: link:../../packages/journal
@@ -345,6 +348,18 @@ importers:
       '@my-agent/core':
         specifier: workspace:*
         version: link:../core
+      valibot:
+        specifier: 1.6.0
+        version: 1.6.0
+
+  packages/join:
+    dependencies:
+      '@my-agent/core':
+        specifier: workspace:*
+        version: link:../core
+      '@my-agent/events':
+        specifier: workspace:*
+        version: link:../events
       valibot:
         specifier: 1.6.0
         version: 1.6.0

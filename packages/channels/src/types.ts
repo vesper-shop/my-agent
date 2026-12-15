@@ -95,6 +95,7 @@ export const COMMANDS = {
 	status: "查看模型、作息与待办任务",
 	help: "列出可用命令",
 	x: "获取 X 登录链接",
+	members: "查看频道成员与对应的 X",
 } as const;
 export type Command = keyof typeof COMMANDS;
 
@@ -107,7 +108,17 @@ export interface InboundCommand {
 	name: Command;
 }
 
-export type OnMessage = (message: InboundMessage | InboundCommand) => Promise<void>;
+export const InboundJoin = v.object({
+	kind: v.literal("join"),
+	channel: ChannelName,
+	senderId: v.string(),
+	eventId: v.string(),
+	chatId: v.string(),
+	name: v.string(),
+});
+export type InboundJoin = v.InferOutput<typeof InboundJoin>;
+
+export type OnMessage = (message: InboundMessage | InboundCommand | InboundJoin) => Promise<void>;
 
 export type Published = { id: string; refused: null } | { id: null; refused: string };
 
@@ -120,6 +131,7 @@ export interface Channel {
 	react(chatId: string, messageId: string, reaction: Reaction): Promise<void>;
 	unsend(chatId: string, messageId: string): Promise<void>;
 	image(ref: string): Promise<Blob>;
+	approve(chatId: string, userId: string): Promise<void>;
 }
 
 export interface ChannelAdapter {

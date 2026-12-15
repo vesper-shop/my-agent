@@ -331,6 +331,9 @@ export function createFeishu(config: FeishuConfig): ChannelAdapter {
 				responseType: "blob",
 			});
 		},
+		async approve() {
+			throw new Error("Feishu has no join requests");
+		},
 	};
 
 	function webhook(onMessage: OnMessage): (request: Request) => Promise<Response> {

@@ -16,9 +16,11 @@ import { env } from "void/env";
 import {
 	createXApi,
 	createXSession,
+	InboundJoin,
 	InboundMessage,
 	XState,
 	type ChannelName,
+	type InboundText,
 } from "@my-agent/channels";
 import { createSocial, type Place } from "@my-agent/social";
 import { createConversation } from "@my-agent/conversation";
@@ -30,6 +32,7 @@ import { createPersona, type Room, type Stored } from "@my-agent/persona";
 import { createRice } from "@my-agent/rice";
 import { createStickers, StickerState } from "@my-agent/stickers";
 import { createDraw } from "@my-agent/draw";
+import { createJoin } from "@my-agent/join";
 import { createJournal } from "@my-agent/journal";
 import { createVesper } from "@my-agent/vesper";
 import { createLife } from "@my-agent/life";
@@ -44,6 +47,7 @@ import people from "#companion/people.json";
 import socialConfig from "#companion/social.json";
 import { markdown } from "#companion/markdown";
 import {
+	converse,
 	describe,
 	sight,
 	gateway,
@@ -82,6 +86,9 @@ const MAX_LINKS = 2;
 const COMPACTION = { reserveTokens: 80_000, backgroundTokens: 16_000, keepRecentTokens: 12_000 };
 
 const Weigh = v.object({ said: v.string() });
+const Vet = v.object({ user: v.string(), handle: v.string() });
+const Knock = v.object({ user: v.string(), text: v.string() });
+const VET_RETRY = { maxAttempts: 5, baseDelayMs: 10_000, maxDelayMs: 120_000 };
 const Text = v.nullish(v.string(), null);
 const Count = v.nullish(v.number(), null);
 const Flag = v.nullish(v.boolean(), null);
@@ -276,6 +283,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		place: () => this.place(),
 		picture: (id) => this.draw.picture(id),
 	});
+	private readonly join = this.person && this.channelName ? this.doorman(this.person[1].x) : null;
 	private readonly world = createWorld({
 		x: this.x,
 		handles: this.handles,
@@ -437,6 +445,10 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		return this.xSession.finish(redirect, state, code);
 	}
 
+	async members() {
+		return this.door().list();
+	}
+
 	async status() {
 		const awake = await this.persona.awake();
 		const busy = await this.harness.session().busy();
@@ -447,6 +459,24 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			`状态：${awake ? "醒着" : "睡着"}${busy ? "，正在回复" : ""}`,
 			`待办任务：${jobs.length}${next ? `，下一个 ${next.fn} 于 ${zone(this.persona.theirs).stamp(next.time)}` : ""}`,
 		].join("\n");
+	}
+
+	async admit(request: InboundJoin) {
+		await this.lifecycle.jobs.push({
+			id: `join:${request.eventId}`,
+			fn: "join",
+			time: Date.now(),
+			payload: request,
+		});
+	}
+
+	async knock(message: InboundText) {
+		await this.lifecycle.jobs.push({
+			id: `knock:${message.eventId}`,
+			fn: "knock",
+			time: Date.now(),
+			payload: { user: message.senderId, text: message.text },
+		});
 	}
 
 	async receive(message: InboundMessage) {
@@ -476,6 +506,18 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		if (job.fn === "night") return this.rhythm.night();
 		if (job.fn === "plan" || job.fn === "task" || job.fn === "agenda") return this.rhythm.plan();
 		if (job.fn === "mail") return this.triageMail(v.parse(Mail, job.payload));
+		if (job.fn === "join") {
+			const { senderId, chatId, name } = v.parse(InboundJoin, job.payload);
+			return this.door().request({ user: senderId, chat: chatId, name });
+		}
+		if (job.fn === "knock") {
+			const { user, text } = v.parse(Knock, job.payload);
+			return this.door().reply(user, text);
+		}
+		if (job.fn === "vet") {
+			const { user, handle } = v.parse(Vet, job.payload);
+			return this.door().check(user, handle);
+		}
 		throw new Error(`Unknown job ${job.fn}`);
 	}
 
@@ -483,6 +525,38 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		console.error(`Job ${job.fn} failed`, error);
 		if (job.fn === "read") await this.intake.read(v.parse(InboundMessage, job.payload), false);
 		if (job.fn === "perceive") await this.intake.missed();
+		if (job.fn === "join") await this.door().failed(v.parse(InboundJoin, job.payload).senderId);
+		if (job.fn === "knock") await this.door().failed(v.parse(Knock, job.payload).user);
+		if (job.fn === "vet") await this.door().failed(v.parse(Vet, job.payload).user);
+	}
+
+	private doorman(owner: string) {
+		return createJoin({
+			sql: this.sql,
+			self: { name: this.persona.character.name, voice: this.persona.character.voice },
+			talk: (system, chat) => converse(this.setup, system, chat),
+			send: async (user, text) => {
+				await channel("telegram").send({ chatId: user, replyTo: null }, text, null);
+			},
+			approve: (chat, user) => channel("telegram").approve(chat, user),
+			linked: (handle) => this.x.linked(owner, handle),
+			vet: async (user, handle) => {
+				await this.lifecycle.jobs.push({
+					id: `vet:${user}`,
+					fn: "vet",
+					time: Date.now(),
+					payload: { user, handle },
+					retry: VET_RETRY,
+				});
+			},
+			tell: (notice) => this.arrive([notice], true),
+			clock: Date.now,
+		});
+	}
+
+	private door() {
+		if (!this.join) throw new Error("No channel to review joins for");
+		return this.join;
 	}
 
 	private room(to: number | null): Room {

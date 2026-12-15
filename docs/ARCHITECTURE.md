@@ -11,12 +11,12 @@ apps/agent/                  # Void app on a Worker: wiring only
 ├── durable-objects/
 │   └── companion.ts         # One Companion per principal: modules, jobs, the turn
 └── src/
-    ├── ingress.ts           # Message → principal → Companion; owner commands
+    ├── ingress.ts           # Message → principal → Companion; owner commands; join requests
     ├── channels.ts      # One adapter per configured channel
     ├── webhook.ts       # Request → that channel's webhook → ingress
     └── companion/
         ├── character.md     # 柒夜 / Vesper
-        ├── people.json      # Their timezone per principal
+        ├── people.json      # Their timezone and X handle per principal
         ├── follow.json, social.json  # X handles she reads; her X account and channel
         ├── intake.ts        # A message: look, queue, perceive, react, wake
         ├── rhythm.ts        # Heartbeat and day plan, night, tasks
@@ -25,6 +25,7 @@ apps/agent/                  # Void app on a Worker: wiring only
 packages/
 ├── channels/      # Protocols only: Telegram, Feishu, X API v2
 ├── social/        # Her posts on X and the channel, and the publish gate
+├── join/          # Who joins the channel: ask for an X handle, check it, approve
 ├── conversation/  # Chats and messages: which chat a #n lives in, pacing, quotes, unsend
 ├── events/        # The one queue a turn reads
 ├── decide/        # Jev questions and answer schemas
@@ -80,11 +81,12 @@ Every input takes one path: event → `events` → `turn` → tools.
 - Telegram groups: a group in `OWNERS` is its own relationship; elsewhere only an `OWNERS` sender's addressed messages count. Bots are dropped. Feishu: direct chats only.
 - In groups the owner's own messages read as `ta：…`, everyone else's with their names.
 - Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`); `look` gets a JPEG ≤ 1024 px from `IMAGES`. Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.
-- Owner commands: `/status`, `/help` and `/x` from a Telegram user in `OWNERS` become an `InboundCommand`; ingress answers it at once (`Companion.status()`, or for `/x` the X sign-in link from `Companion.xLogin`), outside the queue, the model and the transcript. Anyone else's `/…` is an ordinary message. The command menu is registered for those users' chats only.
+- Join requests: a request to the channel (`social.json`) goes to its principal's Companion, outside the persona and the transcript. She talks with the applicant in a one-off direct chat whose only aim is their X handle: each message is one model call over that chat alone (`join_lines`, dropped when the review ends), and the model calls `record_x` when the handle comes. A stranger's direct message goes to that review, at most 3 replies. A `vet` job looks for the handle in the owner's X following, then followers (FxTwitter pages, retried), records the member in `joins`, then approves, so only a recorded member gets in; a handle not found asks again. Three misses, a handle another member holds, or a join, reply or lookup job that runs out of retries (the applicant cannot be messaged, say) hand the request to the owner: it is held, and a notice naming the applicant and the X handle they gave goes to her event queue and wakes her, so she tells the owner in their own chat. `joins` keeps each Telegram user's status and the X handle they gave, and lets a member back in; clicking the link again neither restarts a review nor reopens a held one.
+- Owner commands: `/status`, `/help`, `/x` and `/members` from a Telegram user in `OWNERS` become an `InboundCommand`; ingress answers it at once (`Companion.status()`, for `/x` the X sign-in link from `Companion.xLogin`, for `/members` the `joins` table), outside the queue, the model and the transcript. Anyone else's `/…` is an ordinary message. The command menu is registered for those users' chats only.
 
 ## Storage
 
-One SQLite per Companion: events, mails, chat ids, the persona snapshot, memos, diaries, tasks, agenda, life, moments. Pi owns the transcript.
+One SQLite per Companion: events, mails, chat ids, channel joins, the persona snapshot, memos, diaries, tasks, agenda, life, moments. Pi owns the transcript.
 
 ## Testing
 

@@ -6,7 +6,16 @@ import { following, type Following } from "./x";
 
 export { daily, type Story } from "./aihot";
 export { outlook } from "./weather";
-export { createX, retell, sample, statusLinks, type Post, type Status, type X } from "./x";
+export {
+	createX,
+	retell,
+	sample,
+	statusLinks,
+	type Linked,
+	type Post,
+	type Status,
+	type X,
+} from "./x";
 
 export function createWorld(options: Following): Module {
 	return {

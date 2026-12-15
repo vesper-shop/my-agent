@@ -20,6 +20,7 @@ const FEISHU_KEY = "e2e-encrypt-key";
 const run = 100;
 const CHANNEL = -1001;
 const GROUP = -1002;
+const DOOR = -1003978730875;
 
 let mock: MockApis;
 let dev: DevServer;
@@ -29,6 +30,7 @@ beforeAll(async () => {
 	dev = await startDevServer({
 		OWNERS: JSON.stringify({
 			"telegram:42": "e2e",
+			"telegram:43": "me",
 			[`telegram:${CHANNEL}`]: "e2e",
 			[`telegram:${GROUP}`]: "e2e",
 			"feishu:ou_e2e": "e2e",
@@ -109,8 +111,44 @@ describe("telegram webhook", () => {
 		const [reply] = bodies("/sendMessage").slice(before);
 		expect(reply).toMatchObject({ chat_id: "42" });
 		expect(reply.text).toContain("模型：");
-		expect(bodies("/setMyCommands").at(-1)).toMatchObject({ scope: { type: "chat", chat_id: 42 } });
+		expect(bodies("/setMyCommands")).toContainEqual(
+			expect.objectContaining({ scope: { type: "chat", chat_id: 42 } }),
+		);
 		expect(sent("/chat/completions")).toHaveLength(prompts);
+	});
+
+	it("join request", async () => {
+		await telegramUpdate(run + 899, 43, "在吗");
+		await waitFor(() => bodies("/setMessageReaction").some((b) => b.chat_id === "43"));
+		await new Promise((r) => setTimeout(r, 2_000));
+		const before = sent("/sendMessage").length;
+		const asked = await telegram({
+			update_id: run + 900,
+			chat_join_request: {
+				chat: { id: DOOR, type: "channel", title: "c" },
+				from: user(77),
+				user_chat_id: 77,
+				date: now(),
+			},
+		});
+		expect(asked.status).toBe(200);
+		await waitFor(() => sent("/sendMessage").length > before);
+		for (const [i, text] of ["你好", "我没有推特", "就是我"].entries())
+			await telegramUpdate(run + 901 + i, 77, text);
+		await waitFor(() => bodies("/sendMessage").slice(before).length === 4);
+		const said = bodies("/sendMessage").slice(before);
+		expect(said.every((b) => b.chat_id === "77")).toBe(true);
+		expect(said.map((b) => b.text).at(-1)).toContain("人工审核");
+		await waitFor(() =>
+			sent("/chat/completions").some(
+				(c) => c.body.includes("（77）") && c.body.includes("三句之内没给出能核对上的 X 用户名"),
+			),
+		);
+		await new Promise((r) => setTimeout(r, 2_000));
+		expect(sent("/chat/completions").some((c) => c.body.includes("对方：我没有推特\\n"))).toBe(
+			true,
+		);
+		expect(sent("/approveChatJoinRequest")).toHaveLength(0);
 	});
 
 	it("wrong secret", async () => {

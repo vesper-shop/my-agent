@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { MessageEntity } from "grammy/types";
 import { createTelegram } from "../telegram";
-import type { InboundCommand, InboundMessage } from "../types";
+import type { InboundCommand, InboundJoin, InboundMessage } from "../types";
 import { serveApi, type Api } from "./api";
 
 let api: Api;
@@ -44,7 +44,7 @@ const message = (fields: object) => ({
 });
 
 async function receive(update: object) {
-	const received: (InboundMessage | InboundCommand)[] = [];
+	const received: (InboundMessage | InboundCommand | InboundJoin)[] = [];
 	const handle = telegram().webhook(async (inbound) => {
 		received.push(inbound);
 	});
@@ -288,6 +288,27 @@ describe("telegram", () => {
 		]);
 	});
 
+	it("join request", async () => {
+		const asked = {
+			chat_join_request: {
+				chat: channel,
+				from: { id: 7, is_bot: false, first_name: "小", last_name: "明" },
+				user_chat_id: 7,
+				date: 1700000000,
+			},
+		};
+		expect(await receive(asked)).toEqual([
+			{
+				kind: "join",
+				channel: "telegram",
+				senderId: "7",
+				eventId: "10",
+				chatId: "-200",
+				name: "小 明",
+			},
+		]);
+	});
+
 	it("wrong secret", async () => {
 		const handle = telegram().webhook(async () => {});
 		expect((await handle(post({}, "x"))).status).toBe(401);
@@ -341,6 +362,11 @@ describe("telegram", () => {
 		expect(image.type).toBe("image/jpeg");
 		expect([...new Uint8Array(await image.arrayBuffer())]).toEqual([1, 2, 3]);
 		expect(api.calls.at(-1)).toMatchObject({ path: "/file/bott/photos/1.jpg" });
+	});
+
+	it("approve", async () => {
+		await telegram().channel.approve("-200", "7");
+		expect(api.bodies("/bott/approveChatJoinRequest")).toEqual([{ chat_id: "-200", user_id: 7 }]);
 	});
 
 	it("reaction", async () => {
@@ -402,6 +428,7 @@ describe("telegram commands", () => {
 				{ command: "status", description: "查看模型、作息与待办任务" },
 				{ command: "help", description: "列出可用命令" },
 				{ command: "x", description: "获取 X 登录链接" },
+				{ command: "members", description: "查看频道成员与对应的 X" },
 			],
 			scope: { type: "chat", chat_id: 42 },
 		});

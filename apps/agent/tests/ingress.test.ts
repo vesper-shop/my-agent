@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import type { InboundCommand, InboundMessage } from "@my-agent/channels";
+import type { InboundCommand, InboundJoin, InboundMessage } from "@my-agent/channels";
 
 const receive = vi.fn();
+const admit = vi.fn();
+const knock = vi.fn();
 const status = vi.fn(async () => "模型：m");
 const xLogin = vi.fn(
 	async (redirect: string) => `https://x.com/i/oauth2/authorize?redirect_uri=${redirect}`,
 );
-const get = vi.fn(() => ({ receive, status, xLogin }));
+const members = vi.fn(async () => "已通过｜A（1）");
+const get = vi.fn(() => ({ receive, admit, knock, members, status, xLogin }));
 const ORIGIN = "https://agent.example";
 const send = vi.fn();
 
@@ -59,9 +62,30 @@ describe("deliver", () => {
 		expect(get).toHaveBeenCalledWith("me");
 	});
 
-	it("drops strangers", async () => {
+	it("strangers knock on the channel's door", async () => {
 		await deliver(message("7"), ORIGIN);
+		expect(get).toHaveBeenCalledWith("me");
+		expect(knock).toHaveBeenCalledWith(message("7"));
+		expect(receive).not.toHaveBeenCalled();
+		vi.clearAllMocks();
+		await deliver(message("7", "-200", true), ORIGIN);
 		expect(get).not.toHaveBeenCalled();
+	});
+
+	it("join requests", async () => {
+		const join = (chatId: string): InboundJoin => ({
+			kind: "join",
+			channel: "telegram",
+			senderId: "7",
+			eventId: "1",
+			chatId,
+			name: "小明",
+		});
+		await deliver(join("-1003978730875"), ORIGIN);
+		expect(get).toHaveBeenCalledWith("me");
+		expect(admit).toHaveBeenCalledWith(join("-1003978730875"));
+		await deliver(join("-100"), ORIGIN);
+		expect(admit).toHaveBeenCalledTimes(1);
 	});
 
 	const command = (name: InboundCommand["name"], senderId = "42"): InboundCommand => ({
@@ -91,6 +115,14 @@ describe("deliver", () => {
 		xLogin.mockRejectedValueOnce(new Error("X is not configured for this principal"));
 		await deliver(command("x"), ORIGIN);
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有配置 X。"));
+	});
+
+	it("answers /members, or says there is no channel", async () => {
+		await deliver(command("members"), ORIGIN);
+		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已通过｜A（1）"));
+		members.mockRejectedValueOnce(new Error("No channel to review joins for"));
+		await deliver(command("members"), ORIGIN);
+		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有要审核的频道。"));
 	});
 
 	it("drops commands from a sender not in OWNERS", async () => {

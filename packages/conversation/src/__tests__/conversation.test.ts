@@ -30,6 +30,7 @@ function setup(sql = nodeSql()) {
 			calls.push(["unsend", chatId, messageId]);
 		},
 		image: async () => new Blob(),
+		approve: async () => {},
 	};
 	const conversation = createConversation({
 		sql,

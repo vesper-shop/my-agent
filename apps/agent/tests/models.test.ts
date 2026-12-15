@@ -5,9 +5,11 @@ import {
 	fauxProvider,
 	fauxText,
 	fauxThinking,
+	fauxToolCall,
 } from "@earendil-works/pi-ai/providers/faux";
 import { describe as suite, expect, it } from "vite-plus/test";
 import {
+	converse,
 	describe,
 	gateway,
 	localPaint,
@@ -18,11 +20,11 @@ import {
 } from "#companion/models";
 import { caption, serve } from "./serve";
 
-function setup(answer: AssistantMessage): ModelSetup {
+function setup(...answers: AssistantMessage[]): ModelSetup {
 	const faux = fauxProvider();
 	const models = createModels();
 	models.setProvider(faux.provider);
-	faux.setResponses([answer]);
+	faux.setResponses(answers);
 	const model = faux.getModel();
 	return { models, model };
 }
@@ -44,6 +46,52 @@ suite("describe", () => {
 	it("failure", async () => {
 		const failed = fauxAssistantMessage("", { stopReason: "error", errorMessage: "too large" });
 		await expect(describe(setup(failed), image)).rejects.toThrow("too large");
+	});
+});
+
+suite("converse", () => {
+	it("reply and recorded handle", async () => {
+		const answer = fauxAssistantMessage([
+			fauxText(" 我去看看 "),
+			fauxToolCall("record_x", { handle: "@alice" }),
+		]);
+		expect(await converse(setup(answer), "system", "chat")).toEqual({
+			text: "我去看看",
+			handle: "@alice",
+		});
+	});
+
+	it("speaks after recording silently", async () => {
+		const recorded = fauxAssistantMessage(fauxToolCall("record_x", { handle: "alice" }), {
+			stopReason: "toolUse",
+		});
+		expect(await converse(setup(recorded, fauxAssistantMessage("好，我去看看")), "s", "c")).toEqual(
+			{
+				text: "好，我去看看",
+				handle: "alice",
+			},
+		);
+	});
+
+	it("reply only", async () => {
+		expect(await converse(setup(fauxAssistantMessage("你的推特是？")), "s", "c")).toEqual({
+			text: "你的推特是？",
+			handle: null,
+		});
+	});
+
+	it("silence and failure", async () => {
+		await expect(converse(setup(fauxAssistantMessage("")), "s", "c")).rejects.toThrow(
+			"said nothing",
+		);
+		const recorded = fauxAssistantMessage(fauxToolCall("record_x", { handle: "alice" }), {
+			stopReason: "toolUse",
+		});
+		await expect(converse(setup(recorded, fauxAssistantMessage("")), "s", "c")).rejects.toThrow(
+			"said nothing",
+		);
+		const failed = fauxAssistantMessage("", { stopReason: "error", errorMessage: "busy" });
+		await expect(converse(setup(failed), "s", "c")).rejects.toThrow("busy");
 	});
 });
 

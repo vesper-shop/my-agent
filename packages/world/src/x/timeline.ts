@@ -1,5 +1,6 @@
-import { FetchError, ofetch } from "ofetch";
+import { FetchError } from "ofetch";
 import * as v from "valibot";
+import { profiles } from "./fx";
 
 export interface Post {
 	id: string;
@@ -27,14 +28,7 @@ const Statuses = v.object({
 });
 
 export function createTimeline() {
-	const api = ofetch.create({
-		baseURL: "https://api.fxtwitter.com/2/profile",
-		timeout: 10_000,
-		headers: { "User-Agent": "CompanionBot/1.0" },
-		retry: 3,
-		retryDelay: 1000,
-		retryStatusCodes: [404, 500, 502, 503, 504],
-	});
+	const api = profiles(3);
 	return async function timeline(
 		handles: string[],
 		since: string | null,

@@ -1,8 +1,16 @@
-import type { Api, ImageContent, Model, ModelAuth } from "@earendil-works/pi-ai";
+import type {
+	Api,
+	AssistantMessage,
+	Context,
+	ImageContent,
+	Model,
+	ModelAuth,
+} from "@earendil-works/pi-ai";
 import { stream, streamSimple } from "@earendil-works/pi-ai/api/openai-completions";
 import { createModels, createProvider, type MutableModels } from "@earendil-works/pi-ai/models";
 import { ofetch } from "ofetch";
 import * as v from "valibot";
+import type { Said } from "@my-agent/join";
 
 const SIGHT = 1024;
 const LOOK =
@@ -87,6 +95,55 @@ export async function describe(setup: ModelSetup, image: ImageContent): Promise<
 		.flatMap((c) => (c.type === "text" ? [c.text] : []))
 		.join("")
 		.trim();
+}
+
+const RECORD_X = {
+	name: "record_x",
+	description: "Record the X (Twitter) username the applicant gave, so it can be checked.",
+	parameters: {
+		type: "object",
+		properties: { handle: { type: "string", description: "The username, or their profile link" } },
+		required: ["handle"],
+	},
+};
+const Recorded = v.object({ handle: v.string() });
+
+export async function converse(setup: ModelSetup, system: string, chat: string): Promise<Said> {
+	const context: Context = {
+		systemPrompt: system,
+		messages: [{ role: "user", content: chat, timestamp: Date.now() }],
+		tools: [RECORD_X],
+	};
+	const ask = async () => {
+		const answer = await setup.models.completeSimple(setup.model, context);
+		if (answer.stopReason === "error") throw new Error(`Join chat failed: ${answer.errorMessage}`);
+		context.messages.push(answer);
+		return answer;
+	};
+	const said = (answer: AssistantMessage) =>
+		answer.content
+			.flatMap((c) => (c.type === "text" ? [c.text] : []))
+			.join("")
+			.trim();
+	const first = await ask();
+	const call = first.content.find((c) => c.type === "toolCall" && c.name === RECORD_X.name);
+	if (!call || call.type !== "toolCall") {
+		if (!said(first)) throw new Error("Join chat said nothing");
+		return { text: said(first), handle: null };
+	}
+	const handle = v.parse(Recorded, call.arguments).handle;
+	if (said(first)) return { text: said(first), handle };
+	context.messages.push({
+		role: "toolResult",
+		toolCallId: call.id,
+		toolName: call.name,
+		content: [{ type: "text", text: "recorded" }],
+		isError: false,
+		timestamp: Date.now(),
+	});
+	const second = await ask();
+	if (!said(second)) throw new Error("Join chat said nothing");
+	return { text: said(second), handle };
 }
 
 export type Paint = (prompt: string) => Promise<Blob>;
