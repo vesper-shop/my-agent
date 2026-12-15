@@ -1,4 +1,3 @@
-import { zone } from "@my-agent/core";
 import { createGet, type Gateway } from "./gateway";
 import type { Meter } from "./meter";
 import { commandcode } from "./meters/commandcode";
@@ -15,13 +14,12 @@ export interface RiceOptions {
 	gateway: Gateway | null;
 	analytics: Analytics;
 	clock: () => number;
-	timezone: string;
 }
 
-export function report(meters: Meter[]): Promise<string[]> {
+export function report(meters: Meter[], stamp: (at: number) => string): Promise<string[]> {
 	return Promise.all(
 		meters.map((meter) =>
-			meter.check().then(
+			meter.check(stamp).then(
 				(fed) => `${meter.food}：${fed.left}`,
 				(error: Error) => `${meter.food}：查询失败（${error.message}）`,
 			),
@@ -29,11 +27,10 @@ export function report(meters: Meter[]): Promise<string[]> {
 	);
 }
 
-export function createRice({ gateway, analytics, clock, timezone }: RiceOptions): Meter[] {
-	const { stamp } = zone(timezone);
+export function createRice({ gateway, analytics, clock }: RiceOptions): Meter[] {
 	const paid = gateway === null ? [] : [createGet(gateway)];
 	return [
-		...paid.flatMap((get) => [deepseek(get), opencode(get, stamp), commandcode(get, stamp)]),
-		neurons(analytics, clock, stamp),
+		...paid.flatMap((get) => [deepseek(get), opencode(get), commandcode(get)]),
+		neurons(analytics, clock),
 	];
 }

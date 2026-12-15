@@ -304,7 +304,6 @@ class CompanionObject extends DurableObject<CloudBindings> {
 				gateway: this.aig,
 				analytics: this.env.ANALYTICS_SQL,
 				clock: Date.now,
-				timezone: this.timezone,
 			});
 	private readonly sources = [
 		reminisce({
@@ -337,7 +336,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 					}),
 				]
 			: []),
-		...this.meters.map((meter) => appetite(meter, this.arrive)),
+		...this.meters.map((meter) => appetite(meter, this.arrive, zone(this.timezone).stamp)),
 	].map((feed) => new Source(feed));
 	private readonly modules = [
 		this.memory,
@@ -453,8 +452,8 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		return this.xSession.finish(redirect, state, code);
 	}
 
-	async members() {
-		return this.door().list();
+	async members(query: string) {
+		return this.door().list(query);
 	}
 
 	async reset(user: string) {
@@ -471,7 +470,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			const seen = await this.ctx.storage.get(`served:${route}`);
 			return `${name}：${model}，${v.is(Seen, seen) ? `最近一次走的是 ${seen.provider} 的 ${seen.model}（${stamp(seen.at)}）` : "还没有调用过"}`;
 		};
-		const left = await report(this.meters);
+		const left = await report(this.meters, stamp);
 		return [
 			await served("聊天模型", "companion", this.setup.model.id),
 			await served("看图模型", "look", this.eyes.model.id),

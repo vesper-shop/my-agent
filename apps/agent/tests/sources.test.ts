@@ -165,6 +165,7 @@ describe("appetite", () => {
 		const feed = appetite(
 			{ id: "deepseek", food: "DeepSeek", check: async () => ({ hungry, left: "2 元" }) },
 			arrive,
+			String,
 		);
 		expect(feed).toMatchObject({ kind: "appetite", name: "deepseek" });
 		expect(await feed.due(LATE, memo)).toBe(true);

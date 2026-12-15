@@ -10,14 +10,10 @@ const FREE = 10_000;
 const QUERY = "SELECT SUM(neurons) AS neurons FROM events.aiInference WHERE timestamp >= $start";
 const Neurons = v.tuple([v.object({ neurons: v.number() })]);
 
-export const neurons = (
-	analytics: Analytics,
-	clock: () => number,
-	stamp: (at: number) => string,
-): Meter => ({
+export const neurons = (analytics: Analytics, clock: () => number): Meter => ({
 	id: "workers-ai",
 	food: "Workers AI",
-	async check() {
+	async check(stamp) {
 		const day = Date.parse(new Date(clock()).toISOString().slice(0, 10));
 		const { data } = await analytics.query({
 			query: QUERY,

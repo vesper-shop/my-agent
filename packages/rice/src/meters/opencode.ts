@@ -11,10 +11,10 @@ const Window = v.object({
 });
 const Usage = v.object({ usage: v.object({ rolling: Window, weekly: Window, monthly: Window }) });
 
-export const opencode = (get: Get, stamp: (at: number) => string): Meter => ({
+export const opencode = (get: Get): Meter => ({
 	id: "opencode",
 	food: "OpenCode",
-	async check() {
+	async check(stamp) {
 		const data = await get(PROVIDER, "usage");
 		if (data === null) return shut;
 		const { usage } = v.parse(Usage, data);

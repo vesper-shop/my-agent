@@ -27,7 +27,7 @@ function setup(known: Linked[]) {
 			said.push(`${user} ${text}`);
 		},
 		approve: async (chat, user) => {
-			listed.push(join.list());
+			listed.push(join.list(""));
 			if (refusing.times > 0) {
 				refusing.times -= 1;
 				throw new Error("Telegram is down");
@@ -127,7 +127,7 @@ describe("join", () => {
 				quiet: false,
 			},
 		]);
-		expect(join.list()).toBe("待人工｜A（1） x.com/alice");
+		expect(join.list("")).toBe("待人工｜A（1） x.com/alice");
 	});
 
 	it("holds after three replies", async () => {
@@ -187,7 +187,7 @@ describe("join", () => {
 				quiet: false,
 			},
 		]);
-		expect(join.list()).toBe("待人工｜A（1）");
+		expect(join.list("")).toBe("待人工｜A（1）");
 	});
 
 	it("the last reply without a handle ends the chat", async () => {
@@ -203,7 +203,7 @@ describe("join", () => {
 				quiet: false,
 			},
 		]);
-		expect(join.list()).toBe("待人工｜A（1）");
+		expect(join.list("")).toBe("待人工｜A（1）");
 	});
 
 	it("one X account per member", async () => {
@@ -238,12 +238,15 @@ describe("join", () => {
 
 	it("list", async () => {
 		const { join } = setup([ALICE]);
-		expect(join.list()).toBe("还没有人申请加入。");
+		expect(join.list("")).toBe("还没有人申请加入。");
 		await join.request({ user: "1", chat: "-100", name: "A" });
 		await join.reply("1", "@alice");
 		await join.check("1", "alice");
 		await join.request({ user: "2", chat: "-100", name: "B" });
-		expect(join.list()).toBe("问话中｜B（2）\n已通过｜A（1） x.com/Alice");
+		expect(join.list("")).toBe("问话中｜B（2）\n已通过｜A（1） x.com/Alice");
+		expect(join.list(" alice ")).toBe("已通过｜A（1） x.com/Alice");
+		expect(join.list("2")).toBe("问话中｜B（2）");
+		expect(join.list("Bob")).toBe("没有和「Bob」对得上的人。");
 	});
 
 	it("reset lets a held applicant start over, but keeps members", async () => {
@@ -253,7 +256,7 @@ describe("join", () => {
 		expect(join.reset("1")).toBe(
 			"已清掉 A（1） 的审核记录。ta的申请如果还挂着，先在 Telegram 里拒绝，ta再点链接就会重新审核。",
 		);
-		expect(join.list()).toBe("还没有人申请加入。");
+		expect(join.list("")).toBe("还没有人申请加入。");
 		await join.request({ user: "1", chat: "-100", name: "A" });
 		expect(said.at(-1)).toBe(`1 ${NOW.open}`);
 		await join.reply("1", "@alice");

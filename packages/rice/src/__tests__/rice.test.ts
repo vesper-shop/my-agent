@@ -1,5 +1,6 @@
 /// <reference types="node" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { zone } from "@my-agent/core";
 import { createRice, report, type Analytics, type RiceOptions } from "../index";
 
 const NOW = Date.parse("2026-12-07T10:00:00.000Z");
@@ -41,8 +42,8 @@ const options: RiceOptions = {
 	gateway: { url: async (provider) => `${GATEWAY}/${provider}`, token: "aig" },
 	analytics,
 	clock: () => NOW,
-	timezone: "Asia/Shanghai",
 };
+const { stamp } = zone("Asia/Shanghai");
 
 beforeEach(() => {
 	requests = [];
@@ -77,7 +78,7 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const check = (rice: RiceOptions) =>
-	Promise.all(createRice(rice).map(async (m) => ({ food: m.food, ...(await m.check()) })));
+	Promise.all(createRice(rice).map(async (m) => ({ food: m.food, ...(await m.check(stamp)) })));
 
 describe("rice", () => {
 	it("all meters", async () => {
@@ -148,7 +149,7 @@ describe("rice", () => {
 		answers["/v1/acct/default/custom-commandcode-api/billing/credits"] = () =>
 			Response.json(credits(3.2));
 		const commandcode = createRice(options).find((m) => m.id === "commandcode");
-		expect(await commandcode?.check()).toEqual({ hungry: true, left: "还剩 $3.20" });
+		expect(await commandcode?.check(stamp)).toEqual({ hungry: true, left: "还剩 $3.20" });
 	});
 
 	it("plan gone", async () => {
@@ -157,14 +158,20 @@ describe("rice", () => {
 		answers["/v1/acct/default/custom-commandcode-api/billing/credits"] = () =>
 			Response.json({ credits: null, windowLimits: null });
 		const [, opencode, commandcode] = createRice(options);
-		expect(await opencode?.check()).toEqual({ hungry: true, left: "吃不上了，套餐可能过期了" });
-		expect(await commandcode?.check()).toEqual({ hungry: true, left: "还剩 $0.00" });
+		expect(await opencode?.check(stamp)).toEqual({
+			hungry: true,
+			left: "吃不上了，套餐可能过期了",
+		});
+		expect(await commandcode?.check(stamp)).toEqual({ hungry: true, left: "还剩 $0.00" });
 	});
 
 	it("deepseek out of credit", async () => {
 		answers["/v1/acct/default/deepseek/user/balance"] = () => new Response("", { status: 402 });
 		const [deepseek] = createRice(options);
-		expect(await deepseek?.check()).toEqual({ hungry: true, left: "吃不上了，套餐可能过期了" });
+		expect(await deepseek?.check(stamp)).toEqual({
+			hungry: true,
+			left: "吃不上了，套餐可能过期了",
+		});
 	});
 
 	it("neurons only", async () => {
@@ -178,17 +185,19 @@ describe("rice", () => {
 			...options,
 			analytics: { query: () => Promise.reject(new Error("dataset not found")) },
 		});
-		await expect(deepseek?.check()).rejects.toThrow("404");
-		await expect(neurons?.check()).rejects.toThrow("dataset not found");
+		await expect(deepseek?.check(stamp)).rejects.toThrow("404");
+		await expect(neurons?.check(stamp)).rejects.toThrow("dataset not found");
 	});
 
 	it("report", async () => {
 		delete answers["/v1/acct/default/deepseek/user/balance"];
-		expect(await report(createRice(options))).toEqual([
+		expect(await report(createRice(options), stamp)).toEqual([
 			"DeepSeek：查询失败（deepseek/user/balance answered 404）",
 			"OpenCode：这个月吃掉 50%，2027-01-01 08:00 才补上",
 			"Command Code：还剩 $12.50，这周吃掉 75%，2026-12-10 08:00 才补上",
 			"Workers AI：今天的免费份吃掉 35%，2026-12-08 08:00 补上，再吃就要花钱",
 		]);
+		const [, london] = await report(createRice(options), zone("Europe/London").stamp);
+		expect(london).toBe("OpenCode：这个月吃掉 50%，2027-01-01 00:00 才补上");
 	});
 });

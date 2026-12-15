@@ -146,7 +146,7 @@ export function share(options: ShareOptions): Feed {
 	);
 }
 
-export function appetite(meter: Meter, arrive: Arrive): Feed {
+export function appetite(meter: Meter, arrive: Arrive, stamp: (at: number) => string): Feed {
 	return {
 		kind: "appetite",
 		name: meter.id,
@@ -157,7 +157,7 @@ export function appetite(meter: Meter, arrive: Arrive): Feed {
 			return true;
 		},
 		async read(memo) {
-			const { hungry, left } = await meter.check();
+			const { hungry, left } = await meter.check(stamp);
 			const told = await memo.flag("hungry");
 			await memo.put("hungry", hungry);
 			if (!hungry || told) return;

@@ -95,7 +95,7 @@ export const COMMANDS = {
 	status: "查看模型、作息与待办任务",
 	help: "列出可用命令",
 	x: "获取 X 登录链接",
-	members: "查看频道成员与对应的 X",
+	members: "查看频道成员与对应的 X，可加名字、TG id 或 X 用户名筛选",
 	reset: "清掉一位申请人的审核记录，让ta重新申请：/reset <TG id>",
 } as const;
 export type Command = keyof typeof COMMANDS;

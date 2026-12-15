@@ -30,7 +30,7 @@ const ANSWERS: {
 	help: async () => HELP,
 	x: (companion, _command, origin) =>
 		companion.xLogin(`${origin}/x/callback`).catch(() => "这个账号没有配置 X。"),
-	members: (companion) => companion.members().catch(() => NO_DOOR),
+	members: (companion, command) => companion.members(command.args).catch(() => NO_DOOR),
 	reset: (companion, command) => companion.reset(command.args).catch(() => NO_DOOR),
 };
 

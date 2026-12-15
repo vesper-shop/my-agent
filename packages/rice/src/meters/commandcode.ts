@@ -29,10 +29,10 @@ interface Busy {
 	resetAt: number;
 }
 
-export const commandcode = (get: Get, stamp: (at: number) => string): Meter => ({
+export const commandcode = (get: Get): Meter => ({
 	id: "commandcode",
 	food: "Command Code",
-	async check() {
+	async check(stamp) {
 		const data = await get(PROVIDER, "billing/credits");
 		if (data === null) return shut;
 		const { credits, windowLimits } = v.parse(Credits, data);

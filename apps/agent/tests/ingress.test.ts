@@ -8,7 +8,7 @@ const status = vi.fn(async () => "模型：m");
 const xLogin = vi.fn(
 	async (redirect: string) => `https://x.com/i/oauth2/authorize?redirect_uri=${redirect}`,
 );
-const members = vi.fn(async () => "已通过｜A（1）");
+const members = vi.fn(async (_query: string) => "已通过｜A（1）");
 const reset = vi.fn(async (user: string) => `已清掉 ${user}`);
 const get = vi.fn(() => ({ receive, admit, knock, members, reset, status, xLogin }));
 const ORIGIN = "https://agent.example";
@@ -120,7 +120,8 @@ describe("deliver", () => {
 	});
 
 	it("answers /members, or says there is no channel", async () => {
-		await deliver(command("members"), ORIGIN);
+		await deliver(command("members", "42", "A"), ORIGIN);
+		expect(members).toHaveBeenCalledWith("A");
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已通过｜A（1）"));
 		members.mockRejectedValueOnce(new Error("No channel to review joins for"));
 		await deliver(command("members"), ORIGIN);

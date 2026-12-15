@@ -1,7 +1,7 @@
 export interface Meter {
 	id: string;
 	food: string;
-	check(): Promise<{ hungry: boolean; left: string }>;
+	check(stamp: (at: number) => string): Promise<{ hungry: boolean; left: string }>;
 }
 
 export const LOW_BALANCE = 5;

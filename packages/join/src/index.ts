@@ -42,7 +42,7 @@ export interface Join {
 	reply(user: string, text: string): Promise<void>;
 	check(user: string, handle: string): Promise<void>;
 	failed(user: string): Promise<void>;
-	list(): string;
+	list(query: string): string;
 	reset(user: string): string;
 }
 
@@ -241,7 +241,7 @@ export function createJoin({
 			if (row && (row.status === "asking" || row.status === "checking"))
 				await close(row, WHY.broken);
 		},
-		list() {
+		list(query: string) {
 			const rows = v.parse(
 				v.array(Joined),
 				sql
@@ -249,7 +249,10 @@ export function createJoin({
 					.toArray(),
 			);
 			if (!rows.length) return "还没有人申请加入。";
-			return rows.map((r) => `${STATUS[r.status]}｜${who(r)}`).join("\n");
+			const wanted = query.trim().toLowerCase();
+			const found = rows.filter((r) => who(r).toLowerCase().includes(wanted));
+			if (!found.length) return `没有和「${query.trim()}」对得上的人。`;
+			return found.map((r) => `${STATUS[r.status]}｜${who(r)}`).join("\n");
 		},
 		reset(user: string) {
 			const row = find(user);
