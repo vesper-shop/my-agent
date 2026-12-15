@@ -246,6 +246,23 @@ describe("join", () => {
 		expect(join.list()).toBe("问话中｜B（2）\n已通过｜A（1） X @Alice");
 	});
 
+	it("reset lets a held applicant start over, but keeps members", async () => {
+		const { join, said, lines } = setup([ALICE]);
+		await join.request({ user: "1", chat: "-100", name: "A" });
+		for (const text of ["你好", "嗯", "就是我"]) await join.reply("1", text);
+		expect(join.reset("1")).toBe(
+			"已清掉 A（1） 的审核记录。ta的申请如果还挂着，先在 Telegram 里拒绝，ta再点链接就会重新审核。",
+		);
+		expect(join.list()).toBe("还没有人申请加入。");
+		await join.request({ user: "1", chat: "-100", name: "A" });
+		expect(said.at(-1)).toBe(`1 ${NOW.open}`);
+		await join.reply("1", "@alice");
+		await join.check("1", "alice");
+		expect(join.reset("1")).toBe("A（1） X @Alice 已经是成员了，不用重置。");
+		expect(join.reset("9")).toBe("没找到 TG id「9」的申请记录，id 可以在 /members 里看到。");
+		expect(lines()).toBe(0);
+	});
+
 	it("ignores strangers", async () => {
 		const { join, said, vetted } = setup([ALICE]);
 		await join.reply("9", "@alice");

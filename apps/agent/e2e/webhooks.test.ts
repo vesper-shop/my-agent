@@ -149,6 +149,39 @@ describe("telegram webhook", () => {
 			true,
 		);
 		expect(sent("/approveChatJoinRequest")).toHaveLength(0);
+
+		const reset = sent("/sendMessage").length;
+		await telegram({
+			update_id: run + 905,
+			message: {
+				message_id: run + 905,
+				date: now(),
+				text: "/reset 77",
+				entities: [{ type: "bot_command", offset: 0, length: 6 }],
+				from: user(43),
+				chat: { id: 43, type: "private", first_name: "u" },
+			},
+		});
+		await waitFor(() =>
+			bodies("/sendMessage")
+				.slice(reset)
+				.some((b) => b.chat_id === "43"),
+		);
+		expect(bodies("/sendMessage").slice(reset).at(-1).text).toContain("已清掉 u（77）");
+		await telegram({
+			update_id: run + 906,
+			chat_join_request: {
+				chat: { id: DOOR, type: "channel", title: "c" },
+				from: user(77),
+				user_chat_id: 77,
+				date: now(),
+			},
+		});
+		await waitFor(() =>
+			bodies("/sendMessage")
+				.slice(reset)
+				.some((b) => b.chat_id === "77"),
+		);
 	});
 
 	it("wrong secret", async () => {

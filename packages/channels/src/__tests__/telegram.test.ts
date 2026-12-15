@@ -394,8 +394,14 @@ describe("telegram commands", () => {
 				eventId: "10",
 				address: { chatId: "42", replyTo: null },
 				name: "status",
+				args: "",
 			},
 		]);
+	});
+
+	it("passes on what follows the command", async () => {
+		const [received] = await receive(typed("/reset  123 "));
+		expect(received).toMatchObject({ kind: "command", name: "reset", args: "123" });
 	});
 
 	it("addressed to this bot in a group, replying to the command", async () => {
@@ -429,6 +435,7 @@ describe("telegram commands", () => {
 				{ command: "help", description: "列出可用命令" },
 				{ command: "x", description: "获取 X 登录链接" },
 				{ command: "members", description: "查看频道成员与对应的 X" },
+				{ command: "reset", description: "清掉一位申请人的审核记录，让ta重新申请：/reset <TG id>" },
 			],
 			scope: { type: "chat", chat_id: 42 },
 		});

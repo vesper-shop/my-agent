@@ -449,6 +449,10 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		return this.door().list();
 	}
 
+	async reset(user: string) {
+		return this.door().reset(user);
+	}
+
 	async status() {
 		const awake = await this.persona.awake();
 		const busy = await this.harness.session().busy();

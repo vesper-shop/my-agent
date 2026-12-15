@@ -9,7 +9,8 @@ const xLogin = vi.fn(
 	async (redirect: string) => `https://x.com/i/oauth2/authorize?redirect_uri=${redirect}`,
 );
 const members = vi.fn(async () => "已通过｜A（1）");
-const get = vi.fn(() => ({ receive, admit, knock, members, status, xLogin }));
+const reset = vi.fn(async (user: string) => `已清掉 ${user}`);
+const get = vi.fn(() => ({ receive, admit, knock, members, reset, status, xLogin }));
 const ORIGIN = "https://agent.example";
 const send = vi.fn();
 
@@ -88,13 +89,14 @@ describe("deliver", () => {
 		expect(admit).toHaveBeenCalledTimes(1);
 	});
 
-	const command = (name: InboundCommand["name"], senderId = "42"): InboundCommand => ({
+	const command = (name: InboundCommand["name"], senderId = "42", args = ""): InboundCommand => ({
 		kind: "command",
 		channel: "telegram",
 		senderId,
 		eventId: "1",
 		address: { chatId: senderId, replyTo: null },
 		name,
+		args,
 	});
 
 	it("answers commands without waking the companion", async () => {
@@ -122,6 +124,15 @@ describe("deliver", () => {
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已通过｜A（1）"));
 		members.mockRejectedValueOnce(new Error("No channel to review joins for"));
 		await deliver(command("members"), ORIGIN);
+		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有要审核的频道。"));
+	});
+
+	it("answers /reset with the user it names, or says there is no channel", async () => {
+		await deliver(command("reset", "42", "77"), ORIGIN);
+		expect(reset).toHaveBeenCalledWith("77");
+		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已清掉 77"));
+		reset.mockRejectedValueOnce(new Error("No channel to review joins for"));
+		await deliver(command("reset", "42", "77"), ORIGIN);
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有要审核的频道。"));
 	});
 

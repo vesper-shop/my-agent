@@ -2,6 +2,7 @@ import { waitUntil } from "cloudflare:workers";
 import { env } from "void/env";
 import {
 	COMMANDS,
+	type Command,
 	type InboundCommand,
 	type InboundJoin,
 	type InboundMessage,
@@ -16,16 +17,25 @@ const HELP = Object.entries(COMMANDS)
 	.map(([name, description]) => `/${name} — ${description}`)
 	.join("\n");
 
+const NO_DOOR = "这个账号没有要审核的频道。";
+
+const ANSWERS: {
+	[name in Command]: (
+		companion: ReturnType<typeof Companion.get>,
+		command: InboundCommand,
+		origin: string,
+	) => Promise<string>;
+} = {
+	status: (companion) => companion.status(),
+	help: async () => HELP,
+	x: (companion, _command, origin) =>
+		companion.xLogin(`${origin}/x/callback`).catch(() => "这个账号没有配置 X。"),
+	members: (companion) => companion.members().catch(() => NO_DOOR),
+	reset: (companion, command) => companion.reset(command.args).catch(() => NO_DOOR),
+};
+
 async function answer(principal: string, command: InboundCommand, origin: string) {
-	const companion = Companion.get(principal);
-	const text =
-		command.name === "help"
-			? HELP
-			: command.name === "status"
-				? await companion.status()
-				: command.name === "members"
-					? await companion.members().catch(() => "这个账号没有要审核的频道。")
-					: await companion.xLogin(`${origin}/x/callback`).catch(() => "这个账号没有配置 X。");
+	const text = await ANSWERS[command.name](Companion.get(principal), command, origin);
 	await channel(command.channel).send(command.address, text, null);
 }
 

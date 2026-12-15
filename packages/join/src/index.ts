@@ -43,6 +43,7 @@ export interface Join {
 	check(user: string, handle: string): Promise<void>;
 	failed(user: string): Promise<void>;
 	list(): string;
+	reset(user: string): string;
 }
 
 export const TRIES = 3;
@@ -249,6 +250,14 @@ export function createJoin({
 			);
 			if (!rows.length) return "还没有人申请加入。";
 			return rows.map((r) => `${STATUS[r.status]}｜${who(r)}`).join("\n");
+		},
+		reset(user: string) {
+			const row = find(user);
+			if (!row) return `没找到 TG id「${user}」的申请记录，id 可以在 /members 里看到。`;
+			if (row.status === "member") return `${who(row)} 已经是成员了，不用重置。`;
+			sql.exec("DELETE FROM joins WHERE user = ?", user);
+			forget(user);
+			return `已清掉 ${who(row)} 的审核记录。ta的申请如果还挂着，先在 Telegram 里拒绝，ta再点链接就会重新审核。`;
 		},
 	};
 }

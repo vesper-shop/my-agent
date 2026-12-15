@@ -193,7 +193,10 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 		};
 	}
 
-	function command(message: Message, handle: string | null): Command | null {
+	function command(
+		message: Message,
+		handle: string | null,
+	): { name: Command; args: string } | null {
 		const entity = message.entities?.[0];
 		if (
 			message.sender_chat ||
@@ -206,15 +209,15 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 			return null;
 		const [name = "", mention] = message.text.slice(1, entity.length).toLowerCase().split("@");
 		if (mention !== undefined && `@${mention}` !== handle) return null;
-		return isCommand(name) ? name : null;
+		return isCommand(name) ? { name, args: message.text.slice(entity.length).trim() } : null;
 	}
 
 	function listen(botInfo: BotFullInfo, onMessage: OnMessage) {
 		const bot = new Bot(config.token, { client, botInfo });
 		const handle = botInfo.username ? `@${botInfo.username.toLowerCase()}` : null;
 		bot.on("message", (ctx, next) => {
-			const name = command(ctx.message, handle);
-			if (!name) return next();
+			const typed = command(ctx.message, handle);
+			if (!typed) return next();
 			const direct = ctx.chat.type === "private";
 			return onMessage({
 				kind: "command",
@@ -225,7 +228,7 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 					chatId: String(ctx.chat.id),
 					replyTo: direct ? null : String(ctx.message.message_id),
 				},
-				name,
+				...typed,
 			});
 		});
 		bot.chatType("private").on("message", (ctx) => {

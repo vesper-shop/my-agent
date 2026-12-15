@@ -96,6 +96,7 @@ export const COMMANDS = {
 	help: "列出可用命令",
 	x: "获取 X 登录链接",
 	members: "查看频道成员与对应的 X",
+	reset: "清掉一位申请人的审核记录，让ta重新申请：/reset <TG id>",
 } as const;
 export type Command = keyof typeof COMMANDS;
 
@@ -106,6 +107,7 @@ export interface InboundCommand {
 	eventId: string;
 	address: ChannelAddress;
 	name: Command;
+	args: string;
 }
 
 export const InboundJoin = v.object({
