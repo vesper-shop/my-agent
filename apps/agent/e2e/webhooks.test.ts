@@ -110,7 +110,7 @@ describe("telegram webhook", () => {
 		await waitFor(() => sent("/sendMessage").length > before);
 		const [reply] = bodies("/sendMessage").slice(before);
 		expect(reply).toMatchObject({ chat_id: "42" });
-		expect(reply.text).toContain("聊天：");
+		expect(reply.text).toContain("状态：");
 		expect(bodies("/setMyCommands")).toContainEqual(
 			expect.objectContaining({ scope: { type: "chat", chat_id: 42 } }),
 		);
