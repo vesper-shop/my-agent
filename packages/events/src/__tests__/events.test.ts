@@ -60,8 +60,8 @@ describe("events", () => {
 			input: "[#3 2026/12/7周一 20:28] 在吗\n[2026/12/7周一 20:29] （刷到推）",
 			said: "在吗",
 		});
-		events.done(["telegram:1"]);
-		events.done(["x:1"]);
+		events.done(["telegram:1"], false);
+		events.done(["x:1"], false);
 		expect(events.queued(null)).toBeNull();
 	});
 
@@ -75,7 +75,7 @@ describe("events", () => {
 			chat: "telegram:-100",
 			ids: ["telegram:1"],
 		});
-		events.done(["telegram:1"]);
+		events.done(["telegram:1"], false);
 		expect(events.queued("telegram:42")).toMatchObject({
 			chat: "telegram:42",
 			ids: ["telegram:2", "mail:1"],
@@ -93,7 +93,7 @@ describe("events", () => {
 			user: false,
 			quiet: true,
 		});
-		events.done(["night:1"]);
+		events.done(["night:1"], false);
 		expect(events.replying()).toBe(false);
 		events.push({
 			chat: null,
@@ -105,7 +105,7 @@ describe("events", () => {
 			quiet: false,
 		});
 		expect(events.replying()).toBe(false);
-		events.done(["mail:1"]);
+		events.done(["mail:1"], false);
 		expect(events.replying()).toBe(true);
 		expect(events.answering()).toBe(false);
 		events.settle();
@@ -133,11 +133,38 @@ describe("events", () => {
 			quiet: false,
 		});
 		expect(events.answer()).toBeNull();
-		events.done(["telegram:1"]);
-		events.done(["x:1"]);
+		events.done(["telegram:1"], false);
+		events.done(["x:1"], false);
 		expect(events.answering()).toBe(true);
 		expect(events.answer()).toBe(3);
 		events.settle();
+		expect(events.answering()).toBe(false);
+		expect(events.answer()).toBeNull();
+	});
+
+	it("a new run forgets a run that ended without settling", () => {
+		const events = setup();
+		events.push({
+			chat: null,
+			id: "telegram:1",
+			text: "在吗",
+			at: AT,
+			ref: 3,
+			user: true,
+			quiet: false,
+		});
+		events.done(["telegram:1"], true);
+		events.push({
+			chat: null,
+			id: "share:1",
+			text: "（今天还没自己发过帖）",
+			at: AT,
+			ref: null,
+			user: false,
+			quiet: false,
+		});
+		events.done(["share:1"], true);
+		expect(events.replying()).toBe(true);
 		expect(events.answering()).toBe(false);
 		expect(events.answer()).toBeNull();
 	});
@@ -153,7 +180,7 @@ describe("events", () => {
 		);
 		const events = createEvents({ sql, timezone: "Asia/Shanghai", theirs: "Asia/Shanghai" });
 		expect(events.queued(null)?.ids).toEqual(["mail:1"]);
-		events.done(["mail:1"]);
+		events.done(["mail:1"], false);
 		expect(events.replying()).toBe(true);
 		expect(events.answer()).toBeNull();
 	});

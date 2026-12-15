@@ -22,7 +22,7 @@ export interface Events {
 	replying(): boolean;
 	answering(): boolean;
 	answer(): number | null;
-	done(ids: string[]): void;
+	done(ids: string[], fresh: boolean): void;
 	settle(): void;
 }
 
@@ -136,7 +136,8 @@ export function createEvents({ sql, timezone, theirs }: EventsOptions): Events {
 			const [open] = v.parse(Answer, sql.exec("SELECT ref FROM replying").toArray());
 			return open ? open.ref : null;
 		},
-		done(ids) {
+		done(ids, fresh) {
+			if (fresh) sql.exec("DELETE FROM replying");
 			for (const id of ids) {
 				const [event] = v.parse(
 					Turn,

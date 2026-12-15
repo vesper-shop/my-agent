@@ -538,7 +538,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			whenBusy: busy ? "steer" : "reject",
 		});
 		this.conversation.begin(queued.chat);
-		this.events.done(queued.ids);
+		this.events.done(queued.ids, !busy);
 		if (this.events.queued(this.conversation.home()))
 			return { rescheduleAt: Date.now() + TURN_DELAY_MS };
 	}

@@ -318,7 +318,7 @@ export function heartbeat(
 		}),
 		beat: {
 			act: true,
-			prompt: `（没有新消息，上次聊天是${since(s.at - s.relationship.lastContact)}前。${s.mood.p < e.traits.home.p - LOW_MOOD ? "你心情不太好，想找ta说说话，撒个娇也行" : WHY[gate.drive]}。可以说说今天做了什么、在哪吃了什么、刷到的有意思的东西，或者接着上次的话题；如果现在开口自然，就用 send 说点什么；不合适就什么都不发。）`,
+			prompt: `（没有新消息，上次聊天是${since(s.at - s.relationship.lastContact)}前。${s.mood.p < e.traits.home.p - LOW_MOOD ? "你心情不太好，想找ta说说话，撒个娇也行" : WHY[gate.drive]}。可以说说今天在忙的事、遇到的事、刷到的有意思的东西，或者接着上次的话题；如果现在开口自然，就用 send 说点什么；不合适就什么都不发。）`,
 		},
 	};
 }

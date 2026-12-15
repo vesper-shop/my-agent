@@ -200,7 +200,7 @@ describe("createPersona", () => {
 	});
 
 	it("store", async () => {
-		const first = setup();
+		const first = setup(shanghai(2));
 		await first.tool("zzz").execute({ hours: 2 });
 		const again = createPersona({
 			...first.options,
@@ -212,7 +212,7 @@ describe("createPersona", () => {
 	});
 
 	it("old snapshot moves to theirs timezone", async () => {
-		const first = setup();
+		const first = setup(shanghai(2));
 		await first.tool("zzz").execute({ hours: 2 });
 		const saved = first.stored();
 		if (saved === null) throw new Error("nothing stored");
@@ -251,7 +251,7 @@ describe("createPersona", () => {
 		tick(8 * 3_600_000);
 		expect(await persona.heartbeat()).toMatchObject({
 			act: true,
-			prompt: expect.stringContaining("在哪吃了什么"),
+			prompt: expect.stringContaining("今天在忙的事"),
 		});
 	});
 
@@ -324,8 +324,14 @@ describe("createPersona", () => {
 		);
 	});
 
-	it("stakes", async () => {
+	it("zzz only when sleepy", async () => {
 		const { persona, tool } = setup();
+		await expect(tool("zzz").execute({ hours: 2 })).rejects.toThrow("not sleepy");
+		expect((await persona.inspect()).alertness).not.toBe("asleep");
+	});
+
+	it("stakes", async () => {
+		const { persona, tool } = setup(shanghai(2));
 		await tool("zzz").execute({ hours: 2 });
 		expect((await persona.turn()).policy).toMatchObject({
 			reasoning: "none",

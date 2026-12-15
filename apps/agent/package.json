@@ -50,6 +50,6 @@
 	"devDependencies": {
 		"@modelcontextprotocol/node": "2.1.2",
 		"@modelcontextprotocol/server": "2.5.0",
-		"void": "1.14.0"
+		"void": "1.15.0"
 	}
 }

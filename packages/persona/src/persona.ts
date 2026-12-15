@@ -282,6 +282,10 @@ export function createPersona(options: PersonaOptions): Persona {
 					update((s) => {
 						if (engine.crisis(s))
 							throw new Error("not now: the user may be in danger; stay with them");
+						if (!resting(engine.view(e, s).alertness))
+							throw new Error(
+								"you are not sleepy. zzz is for sleep, not for ending a turn: when you are done, just stop",
+							);
 						const { snapshot, until } = engine.sleepFor(s, hours);
 						return [snapshot, `asleep until ${new Date(until).toISOString()}`];
 					}),

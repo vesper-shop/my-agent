@@ -62,7 +62,7 @@ export function openAiCompatible(baseUrl: string): ModelSetup {
 }
 
 export async function sight(
-	images: Pick<ImagesBinding, "input">,
+	images: Pick<VoidImagesBinding, "input">,
 	image: Blob,
 ): Promise<ImageContent> {
 	const seen = await images
@@ -71,8 +71,8 @@ export async function sight(
 		.output({ format: "image/jpeg", background: "#ffffff" });
 	return {
 		type: "image",
-		data: await new Response(seen.image({ encoding: "base64" })).text(),
-		mimeType: seen.contentType(),
+		data: await new Response(await seen.image({ encoding: "base64" })).text(),
+		mimeType: await seen.contentType(),
 	};
 }
 

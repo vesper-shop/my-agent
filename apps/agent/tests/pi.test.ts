@@ -146,7 +146,7 @@ describe("pi extensions", () => {
 			user: true,
 			quiet: !speak,
 		});
-		events.done(["e:1"]);
+		events.done(["e:1"], true);
 		registry.install(personaExtension(persona, events));
 		faux.setResponses([fauxAssistantMessage("你好。这么晚还没睡？")]);
 		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
@@ -161,7 +161,7 @@ describe("pi extensions", () => {
 		expect(events.replying()).toBe(false);
 	});
 
-	it("sleep ends the run", async () => {
+	async function sleep(at: number) {
 		const faux = fauxProvider();
 		const models = createModels();
 		models.setProvider(faux.provider);
@@ -172,7 +172,7 @@ describe("pi extensions", () => {
 			decide: null,
 			say: async () => {},
 			room: () => "chat",
-			clock: Date.now,
+			clock: () => at,
 			random: () => 0.5,
 		});
 		const registry = createRegistry();
@@ -197,7 +197,15 @@ describe("pi extensions", () => {
 		const submission = await root.submit({ type: "input", content: "（收到一封邮件）" }, context);
 		expect(await submission.wait(context)).toMatchObject({ status: "done" });
 		await harness.close(context);
-		expect(asked).toBe(1);
+		return asked;
+	}
+
+	it("sleep ends the run", async () => {
+		expect(await sleep(Date.UTC(2026, 11, 7, 18))).toBe(1);
+	});
+
+	it("zzz while awake does not end the run", async () => {
+		expect(await sleep(Date.UTC(2026, 11, 7, 7))).toBe(2);
 	});
 
 	it("refused text continues the run", async () => {
@@ -230,7 +238,7 @@ describe("pi extensions", () => {
 			user: true,
 			quiet: false,
 		});
-		events.done(["e:1"]);
+		events.done(["e:1"], true);
 		registry.install(personaExtension(persona, events));
 		const told: string[] = [];
 		faux.setResponses([
