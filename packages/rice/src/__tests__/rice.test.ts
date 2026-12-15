@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createRice, type Analytics, type RiceOptions } from "../index";
+import { createRice, report, type Analytics, type RiceOptions } from "../index";
 
 const NOW = Date.parse("2026-12-07T10:00:00.000Z");
 const GATEWAY = "https://gateway.ai.cloudflare.com/v1/acct/default";
@@ -180,5 +180,15 @@ describe("rice", () => {
 		});
 		await expect(deepseek?.check()).rejects.toThrow("404");
 		await expect(neurons?.check()).rejects.toThrow("dataset not found");
+	});
+
+	it("report", async () => {
+		delete answers["/v1/acct/default/deepseek/user/balance"];
+		expect(await report(createRice(options))).toEqual([
+			"DeepSeek：查询失败（deepseek/user/balance answered 404）",
+			"OpenCode：这个月吃掉 50%，2027-01-01 08:00 才补上",
+			"Command Code：还剩 $12.50，这周吃掉 75%，2026-12-10 08:00 才补上",
+			"Workers AI：今天的免费份吃掉 35%，2026-12-08 08:00 补上，再吃就要花钱",
+		]);
 	});
 });

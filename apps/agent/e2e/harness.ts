@@ -96,6 +96,8 @@ export async function startMockApis(): Promise<MockApis> {
 			}
 			if (pathname.endsWith("/chat/completions")) {
 				res.setHeader("content-type", "text/event-stream");
+				res.setHeader("cf-aig-provider", "mock");
+				res.setHeader("cf-aig-model", "local-served");
 				res.end(completion(raw));
 				return;
 			}
@@ -229,7 +231,7 @@ function completion(raw: string): string {
 		id: "chatcmpl-e2e",
 		object: "chat.completion.chunk",
 		created: 0,
-		model: "local-served",
+		model: "local",
 		choices: [
 			{
 				index: 0,

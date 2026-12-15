@@ -232,7 +232,7 @@ describe("telegram webhook", () => {
 		});
 		await waitFor(() => sent("/sendMessage").length > before);
 		expect(bodies("/sendMessage").slice(before).at(-1).text).toContain(
-			"模型：local，最近一次回复实际用的是 local-served（",
+			"聊天模型：local，最近一次走的是 mock 的 local-served（",
 		);
 	});
 

@@ -29,7 +29,7 @@ import { jev } from "@my-agent/decide";
 import { createMemory, createNowledge } from "@my-agent/memory";
 import { zone } from "@my-agent/core";
 import { createPersona, type Room, type Stored } from "@my-agent/persona";
-import { createRice } from "@my-agent/rice";
+import { createRice, report, type Gateway } from "@my-agent/rice";
 import { createStickers, StickerState } from "@my-agent/stickers";
 import { createDraw } from "@my-agent/draw";
 import { createJoin } from "@my-agent/join";
@@ -55,7 +55,7 @@ import {
 	openAiCompatible,
 	PAINTER,
 	workersPaint,
-	type Gateway,
+	type Serve,
 } from "#companion/models";
 import {
 	brief,
@@ -88,8 +88,7 @@ const COMPACTION = { reserveTokens: 80_000, backgroundTokens: 16_000, keepRecent
 const Weigh = v.object({ said: v.string() });
 const Vet = v.object({ user: v.string(), handle: v.string() });
 const Knock = v.object({ user: v.string(), text: v.string() });
-const Answer = v.object({ role: v.literal("assistant"), model: v.string(), timestamp: v.number() });
-const Rerouted = v.object({ responseModel: v.string() });
+const Seen = v.object({ provider: v.string(), model: v.string(), at: v.number() });
 const VET_RETRY = { maxAttempts: 5, baseDelayMs: 10_000, maxDelayMs: 120_000 };
 const Text = v.nullish(v.string(), null);
 const Count = v.nullish(v.number(), null);
@@ -136,10 +135,17 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		url: (provider) => this.env.AI.gateway("default").getUrl(provider),
 		token: env.CF_AIG_TOKEN,
 	};
+	private readonly serve =
+		(route: "companion" | "look"): Serve =>
+		async (served) => {
+			await this.ctx.storage.put(`served:${route}`, { ...served, at: Date.now() });
+		};
 	private readonly setup = env.MODEL_API_BASE
-		? openAiCompatible(env.MODEL_API_BASE)
-		: gateway(this.aig, "companion");
-	private readonly eyes = env.MODEL_API_BASE ? this.setup : gateway(this.aig, "look");
+		? openAiCompatible(env.MODEL_API_BASE, this.serve("companion"))
+		: gateway(this.aig, "companion", this.serve("companion"));
+	private readonly eyes = env.MODEL_API_BASE
+		? this.setup
+		: gateway(this.aig, "look", this.serve("look"));
 	private readonly decide = env.MODEL_API_BASE
 		? null
 		: jev((model, inputs, options) => this.env.AI.run(model, inputs, options), "default");
@@ -292,6 +298,14 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		random: Math.random,
 		clock: Date.now,
 	});
+	private readonly meters = env.MODEL_API_BASE
+		? []
+		: createRice({
+				gateway: this.aig,
+				analytics: this.env.ANALYTICS_SQL,
+				clock: Date.now,
+				timezone: this.timezone,
+			});
 	private readonly sources = [
 		reminisce({
 			reminisce: () => this.memory.reminisce(),
@@ -323,15 +337,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 					}),
 				]
 			: []),
-		...(env.MODEL_API_BASE
-			? []
-			: createRice({
-					gateway: this.aig,
-					analytics: this.env.ANALYTICS_SQL,
-					clock: Date.now,
-					timezone: this.timezone,
-				})
-		).map((meter) => appetite(meter, this.arrive)),
+		...this.meters.map((meter) => appetite(meter, this.arrive)),
 	].map((feed) => new Source(feed));
 	private readonly modules = [
 		this.memory,
@@ -456,20 +462,22 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	async status() {
-		const session = this.harness.session();
 		const awake = await this.persona.awake();
-		const busy = await session.busy();
-		const recent = await session.entries({}, 20);
-		const answer = recent.items
-			.flatMap((entry) => (entry.model ? entry.model.toReversed() : []))
-			.find((message) => v.is(Answer, message));
+		const busy = await this.harness.session().busy();
 		const jobs = this.lifecycle.jobs.list().toSorted((a, b) => a.time - b.time);
 		const next = jobs.at(0);
-		const stamp = zone(this.persona.theirs).stamp;
+		const { stamp } = zone(this.persona.theirs);
+		const served = async (name: string, route: "companion" | "look", model: string) => {
+			const seen = await this.ctx.storage.get(`served:${route}`);
+			return `${name}：${model}，${v.is(Seen, seen) ? `最近一次走的是 ${seen.provider} 的 ${seen.model}（${stamp(seen.at)}）` : "还没有调用过"}`;
+		};
+		const left = await report(this.meters);
 		return [
-			`模型：${this.setup.model.id}${answer ? `，最近一次回复实际用的是 ${v.is(Rerouted, answer) ? answer.responseModel : answer.model}（${stamp(answer.timestamp)}）` : "，还没有回复过"}`,
+			await served("聊天模型", "companion", this.setup.model.id),
+			await served("看图模型", "look", this.eyes.model.id),
 			`状态：${awake ? "醒着" : "睡着"}${busy ? "，正在回复" : ""}`,
 			`待办任务：${jobs.length}${next ? `，下一个 ${next.fn} 于 ${stamp(next.time)}` : ""}`,
+			...(left.length ? ["套餐余量：", ...left.map((line) => `- ${line}`)] : []),
 		].join("\n");
 	}
 

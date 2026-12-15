@@ -4,6 +4,7 @@ import * as v from "valibot";
 
 export interface Answer {
 	status: number;
+	headers: Record<string, string>;
 	body: string;
 }
 
@@ -16,9 +17,10 @@ export async function serve(answer: () => Answer) {
 			const { authorization = "" } = req.headers;
 			seen.push({ path: `${req.url}`, authorization, body: raw });
 			const streaming = raw.includes('"stream":true');
-			const { status, body } = answer();
+			const { status, headers, body } = answer();
 			res.statusCode = status;
 			res.setHeader("content-type", streaming ? "text/event-stream" : "application/json");
+			for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
 			res.end(body);
 		});
 	});
@@ -31,5 +33,6 @@ export const chunk = (delta: object, finish: string | null) =>
 	`data: ${JSON.stringify({ id: "c", object: "chat.completion.chunk", created: 0, model: "local", choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`;
 export const caption = (): Answer => ({
 	status: 200,
+	headers: {},
 	body: `${chunk({ role: "assistant", content: "一张" }, null)}${chunk({ content: "猫图" }, "stop")}data: [DONE]\n\n`,
 });

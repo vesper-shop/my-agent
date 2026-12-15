@@ -7,6 +7,7 @@ import { neurons, type Analytics } from "./meters/neurons";
 import { opencode } from "./meters/opencode";
 
 export { hunger } from "./hunger";
+export type { Gateway } from "./gateway";
 export type { Meter } from "./meter";
 export type { Analytics } from "./meters/neurons";
 
@@ -15,6 +16,17 @@ export interface RiceOptions {
 	analytics: Analytics;
 	clock: () => number;
 	timezone: string;
+}
+
+export function report(meters: Meter[]): Promise<string[]> {
+	return Promise.all(
+		meters.map((meter) =>
+			meter.check().then(
+				(fed) => `${meter.food}：${fed.left}`,
+				(error: Error) => `${meter.food}：查询失败（${error.message}）`,
+			),
+		),
+	);
 }
 
 export function createRice({ gateway, analytics, clock, timezone }: RiceOptions): Meter[] {

@@ -5,11 +5,15 @@ import type {
 	ImageContent,
 	Model,
 	ModelAuth,
+	ProviderResponse,
+	ProviderStreams,
+	StreamOptions,
 } from "@earendil-works/pi-ai";
 import { stream, streamSimple } from "@earendil-works/pi-ai/api/openai-completions";
 import { createModels, createProvider, type MutableModels } from "@earendil-works/pi-ai/models";
 import { ofetch } from "ofetch";
 import * as v from "valibot";
+import type { Gateway } from "@my-agent/rice";
 import type { Said } from "@my-agent/join";
 
 const SIGHT = 1024;
@@ -21,7 +25,33 @@ export interface ModelSetup {
 	model: Model<Api>;
 }
 
-function compatible(id: string, reasoning: boolean, auth: () => Promise<ModelAuth>): ModelSetup {
+export interface Served {
+	provider: string;
+	model: string;
+}
+
+export type Serve = (served: Served) => Promise<void>;
+
+const Routed = v.object({ "cf-aig-provider": v.string(), "cf-aig-model": v.string() });
+
+function compatible(
+	id: string,
+	reasoning: boolean,
+	auth: () => Promise<ModelAuth>,
+	serve: Serve,
+): ModelSetup {
+	const openai: ProviderStreams = { stream, streamSimple };
+	const observed = <O extends StreamOptions>(options: O | undefined) => ({
+		...options,
+		onResponse: async (response: ProviderResponse, model: Model<Api>) => {
+			if (v.is(Routed, response.headers))
+				await serve({
+					provider: response.headers["cf-aig-provider"],
+					model: response.headers["cf-aig-model"],
+				});
+			if (options && options.onResponse) await options.onResponse(response, model);
+		},
+	});
 	const model: Model<"openai-completions"> = {
 		id,
 		name: id,
@@ -47,26 +77,31 @@ function compatible(id: string, reasoning: boolean, auth: () => Promise<ModelAut
 			baseUrl: "",
 			auth: { apiKey: { name: "key", resolve: async () => ({ auth: await auth() }) } },
 			models: [model],
-			api: { stream, streamSimple },
+			api: {
+				stream: (model, context, options) => openai.stream(model, context, observed(options)),
+				streamSimple: (model, context, options) =>
+					openai.streamSimple(model, context, observed(options)),
+			},
 		}),
 	);
 	return { models, model };
 }
 
-export interface Gateway {
-	url: (provider: string) => Promise<string>;
-	token: string;
+export function gateway(
+	{ url, token }: Gateway,
+	route: "companion" | "look",
+	serve: Serve,
+): ModelSetup {
+	return compatible(
+		`dynamic/${route}`,
+		true,
+		async () => ({ apiKey: token, baseUrl: await url("compat") }),
+		serve,
+	);
 }
 
-export function gateway({ url, token }: Gateway, route: "companion" | "look"): ModelSetup {
-	return compatible(`dynamic/${route}`, true, async () => ({
-		apiKey: token,
-		baseUrl: await url("compat"),
-	}));
-}
-
-export function openAiCompatible(baseUrl: string): ModelSetup {
-	return compatible("local", false, async () => ({ apiKey: "none", baseUrl }));
+export function openAiCompatible(baseUrl: string, serve: Serve): ModelSetup {
+	return compatible("local", false, async () => ({ apiKey: "none", baseUrl }), serve);
 }
 
 export async function sight(

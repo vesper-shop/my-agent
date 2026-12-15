@@ -296,9 +296,10 @@ describe("pi extensions", () => {
 		let fail = false;
 		const { seen, base, close } = await serve(() =>
 			fail
-				? { status: 400, body: JSON.stringify({ error: { message: "too long" } }) }
+				? { status: 400, headers: {}, body: JSON.stringify({ error: { message: "too long" } }) }
 				: {
 						status: 200,
+						headers: {},
 						body: `${chunk({ role: "assistant", reasoning_content: "想想" }, null)}${chunk({ content: "嗯" }, "stop")}data: [DONE]\n\n`,
 					},
 		);
@@ -325,7 +326,7 @@ describe("pi extensions", () => {
 		);
 		registry.install(failuresExtension);
 		registry.install(moduleExtension({ name: "bare", tools: [], prompt: null, brief: null }));
-		const { models, model } = openAiCompatible(`${base}/v1`);
+		const { models, model } = openAiCompatible(`${base}/v1`, async () => {});
 		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
 		const root = await harness.root(context, {
 			agent: { model: { provider: model.provider, modelId: model.id } },

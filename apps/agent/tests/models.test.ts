@@ -17,6 +17,7 @@ import {
 	sight,
 	workersPaint,
 	type ModelSetup,
+	type Served,
 } from "#companion/models";
 import { caption, serve } from "./serve";
 
@@ -129,7 +130,12 @@ suite("openAiCompatible", () => {
 	it("streams a caption from the endpoint", async () => {
 		const { seen, base, close } = await serve(caption);
 		try {
-			expect(await describe(openAiCompatible(`${base}/v1`), image)).toBe("一张猫图");
+			expect(
+				await describe(
+					openAiCompatible(`${base}/v1`, async () => {}),
+					image,
+				),
+			).toBe("一张猫图");
 		} finally {
 			close();
 		}
@@ -144,14 +150,21 @@ suite("openAiCompatible", () => {
 
 suite("gateway", () => {
 	it("routes through the AI Gateway compat endpoint with its token", async () => {
-		const { seen, base, close } = await serve(caption);
+		const { seen, base, close } = await serve(() => ({
+			...caption(),
+			headers: { "cf-aig-provider": "custom-opencode", "cf-aig-model": "deepseek-v4.1-flash" },
+		}));
+		const served: Served[] = [];
 		const asked: string[] = [];
 		const url = async (provider: string) => {
 			asked.push(provider);
 			return `${base}/${provider}`;
 		};
 		try {
-			expect(await describe(gateway({ url, token: "aig" }, "look"), image)).toBe("一张猫图");
+			const setup = gateway({ url, token: "aig" }, "look", async (s) => {
+				served.push(s);
+			});
+			expect(await describe(setup, image)).toBe("一张猫图");
 		} finally {
 			close();
 		}
@@ -162,6 +175,7 @@ suite("gateway", () => {
 		expect(seen.map((s) => JSON.parse(s.body))).toEqual([
 			expect.objectContaining({ model: "dynamic/look" }),
 		]);
+		expect(served).toEqual([{ provider: "custom-opencode", model: "deepseek-v4.1-flash" }]);
 	});
 });
 
@@ -169,6 +183,7 @@ suite("localPaint", () => {
 	it("decodes the generated image", async () => {
 		const { seen, base, close } = await serve(() => ({
 			status: 200,
+			headers: {},
 			body: JSON.stringify({ data: [{ b64_json: btoa("png-bytes") }] }),
 		}));
 		try {
