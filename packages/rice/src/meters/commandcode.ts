@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import type { Get } from "../gateway";
-import { eaten, FULL_PERCENT, LOW_BALANCE, shut, type Meter } from "../meter";
+import { FULL_PERCENT, LOW_BALANCE, type Meter, type Span, type Window } from "../meter";
 
 const PROVIDER = "custom-commandcode-api";
 
@@ -23,42 +23,32 @@ const Credits = v.object({
 	),
 });
 
-interface Busy {
-	name: string;
-	percent: number;
-	resetAt: number;
-}
-
 export const commandcode = (get: Get): Meter => ({
 	id: "commandcode",
 	food: "Command Code",
-	async check(stamp) {
+	async check() {
 		const data = await get(PROVIDER, "billing/credits");
-		if (data === null) return shut;
+		if (data === null) return null;
 		const { credits, windowLimits } = v.parse(Credits, data);
 		const total = credits
 			? credits.monthlyCredits + credits.purchasedCredits + credits.freeCredits
 			: 0;
-		const limits =
+		const limits: [Span, v.InferOutput<typeof Limit> | null][] =
 			windowLimits && windowLimits.limited
 				? [
-						{ name: "这五小时", limit: windowLimits.fiveHour },
-						{ name: "这周", limit: windowLimits.weekly },
+						["fiveHour", windowLimits.fiveHour],
+						["weekly", windowLimits.weekly],
 					]
 				: [];
-		const busiest = limits.reduce<Busy | null>((top, { name, limit }) => {
-			if (limit === null || limit.cap <= 0) return top;
-			const percent = Math.round((limit.used / limit.cap) * 100);
-			return top === null || percent > top.percent
-				? { name, percent, resetAt: limit.resetAt }
-				: top;
-		}, null);
-		const left = `还剩 $${total.toFixed(2)}`;
+		const windows: Window[] = limits.flatMap(([span, limit]) =>
+			limit === null || limit.cap <= 0
+				? []
+				: [{ span, percent: Math.round((limit.used / limit.cap) * 100), resetAt: limit.resetAt }],
+		);
 		return {
-			hungry: total < LOW_BALANCE || (busiest !== null && busiest.percent >= FULL_PERCENT),
-			left: busiest
-				? `${left}，${busiest.name}${eaten(busiest.percent)}，${stamp(busiest.resetAt)} 才补上`
-				: left,
+			hungry: total < LOW_BALANCE || windows.some((w) => w.percent >= FULL_PERCENT),
+			balance: `$${total.toFixed(2)}`,
+			windows,
 		};
 	},
 });

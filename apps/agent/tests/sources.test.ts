@@ -163,7 +163,11 @@ describe("appetite", () => {
 		const { arrived, arrive } = inbox();
 		let hungry = true;
 		const feed = appetite(
-			{ id: "deepseek", food: "DeepSeek", check: async () => ({ hungry, left: "2 元" }) },
+			{
+				id: "deepseek",
+				food: "DeepSeek",
+				check: async () => ({ hungry, balance: "2 元", windows: [] }),
+			},
 			arrive,
 			String,
 		);

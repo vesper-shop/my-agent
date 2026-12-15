@@ -466,14 +466,14 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		const jobs = this.lifecycle.jobs.list().toSorted((a, b) => a.time - b.time);
 		const next = jobs.at(0);
 		const { stamp } = zone(this.persona.theirs);
-		const served = async (name: string, route: "companion" | "look", model: string) => {
+		const served = async (name: string, route: "companion" | "look") => {
 			const seen = await this.ctx.storage.get(`served:${route}`);
-			return `${name}：${model}，${v.is(Seen, seen) ? `最近一次走的是 ${seen.provider} 的 ${seen.model}（${stamp(seen.at)}）` : "还没有调用过"}`;
+			return `${name}：${v.is(Seen, seen) ? `${seen.provider} 的 ${seen.model}（${stamp(seen.at)}）` : "还没有调用过"}`;
 		};
 		const left = await report(this.meters, stamp);
 		return [
-			await served("聊天模型", "companion", this.setup.model.id),
-			await served("看图模型", "look", this.eyes.model.id),
+			await served("聊天", "companion"),
+			await served("看图", "look"),
 			`状态：${awake ? "醒着" : "睡着"}${busy ? "，正在回复" : ""}`,
 			`待办任务：${jobs.length}${next ? `，下一个 ${next.fn} 于 ${stamp(next.time)}` : ""}`,
 			...(left.length ? ["套餐余量：", ...left.map((line) => `- ${line}`)] : []),

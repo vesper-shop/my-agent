@@ -5,7 +5,8 @@ import { deepseek } from "./meters/deepseek";
 import { neurons, type Analytics } from "./meters/neurons";
 import { opencode } from "./meters/opencode";
 
-export { hunger } from "./hunger";
+export { feel, hunger } from "./hunger";
+export { report } from "./report";
 export type { Gateway } from "./gateway";
 export type { Meter } from "./meter";
 export type { Analytics } from "./meters/neurons";
@@ -14,17 +15,6 @@ export interface RiceOptions {
 	gateway: Gateway | null;
 	analytics: Analytics;
 	clock: () => number;
-}
-
-export function report(meters: Meter[], stamp: (at: number) => string): Promise<string[]> {
-	return Promise.all(
-		meters.map((meter) =>
-			meter.check(stamp).then(
-				(fed) => `${meter.food}：${fed.left}`,
-				(error: Error) => `${meter.food}：查询失败（${error.message}）`,
-			),
-		),
-	);
 }
 
 export function createRice({ gateway, analytics, clock }: RiceOptions): Meter[] {

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { zone } from "@my-agent/core";
-import { createRice, report, type Analytics, type RiceOptions } from "../index";
+import { createRice, feel, report, type Analytics, type RiceOptions } from "../index";
 
 const NOW = Date.parse("2026-12-07T10:00:00.000Z");
 const GATEWAY = "https://gateway.ai.cloudflare.com/v1/acct/default";
@@ -78,7 +78,12 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const check = (rice: RiceOptions) =>
-	Promise.all(createRice(rice).map(async (m) => ({ food: m.food, ...(await m.check(stamp)) })));
+	Promise.all(createRice(rice).map(async (m) => ({ food: m.food, ...(await feel(m, stamp)) })));
+const fed = (id: string) => {
+	const found = createRice(options).find((m) => m.id === id);
+	if (!found) throw new Error(`No meter ${id}`);
+	return feel(found, stamp);
+};
 
 describe("rice", () => {
 	it("all meters", async () => {
@@ -93,7 +98,7 @@ describe("rice", () => {
 			{
 				food: "Workers AI",
 				hungry: false,
-				left: "今天的免费份吃掉 35%，2026-12-08 08:00 补上，再吃就要花钱",
+				left: "今天的免费份吃掉 35%，2026-12-08 08:00 才补上",
 			},
 		]);
 		for (const request of requests) {
@@ -140,7 +145,7 @@ describe("rice", () => {
 			{
 				food: "Workers AI",
 				hungry: true,
-				left: "今天的免费份吃掉 94%，2026-12-08 08:00 补上，再吃就要花钱",
+				left: "今天的免费份吃掉 94%，2026-12-08 08:00 才补上",
 			},
 		]);
 	});
@@ -148,8 +153,7 @@ describe("rice", () => {
 	it("command code without windows", async () => {
 		answers["/v1/acct/default/custom-commandcode-api/billing/credits"] = () =>
 			Response.json(credits(3.2));
-		const commandcode = createRice(options).find((m) => m.id === "commandcode");
-		expect(await commandcode?.check(stamp)).toEqual({ hungry: true, left: "还剩 $3.20" });
+		expect(await fed("commandcode")).toEqual({ hungry: true, left: "还剩 $3.20" });
 	});
 
 	it("plan gone", async () => {
@@ -157,18 +161,16 @@ describe("rice", () => {
 			Response.json({ error: "subscription expired" }, { status: 403 });
 		answers["/v1/acct/default/custom-commandcode-api/billing/credits"] = () =>
 			Response.json({ credits: null, windowLimits: null });
-		const [, opencode, commandcode] = createRice(options);
-		expect(await opencode?.check(stamp)).toEqual({
+		expect(await fed("opencode")).toEqual({
 			hungry: true,
 			left: "吃不上了，套餐可能过期了",
 		});
-		expect(await commandcode?.check(stamp)).toEqual({ hungry: true, left: "还剩 $0.00" });
+		expect(await fed("commandcode")).toEqual({ hungry: true, left: "还剩 $0.00" });
 	});
 
 	it("deepseek out of credit", async () => {
 		answers["/v1/acct/default/deepseek/user/balance"] = () => new Response("", { status: 402 });
-		const [deepseek] = createRice(options);
-		expect(await deepseek?.check(stamp)).toEqual({
+		expect(await fed("deepseek")).toEqual({
 			hungry: true,
 			left: "吃不上了，套餐可能过期了",
 		});
@@ -185,19 +187,24 @@ describe("rice", () => {
 			...options,
 			analytics: { query: () => Promise.reject(new Error("dataset not found")) },
 		});
-		await expect(deepseek?.check(stamp)).rejects.toThrow("404");
-		await expect(neurons?.check(stamp)).rejects.toThrow("dataset not found");
+		await expect(deepseek?.check()).rejects.toThrow("404");
+		await expect(neurons?.check()).rejects.toThrow("dataset not found");
 	});
 
 	it("report", async () => {
 		delete answers["/v1/acct/default/deepseek/user/balance"];
 		expect(await report(createRice(options), stamp)).toEqual([
 			"DeepSeek：查询失败（deepseek/user/balance answered 404）",
-			"OpenCode：这个月吃掉 50%，2027-01-01 08:00 才补上",
-			"Command Code：还剩 $12.50，这周吃掉 75%，2026-12-10 08:00 才补上",
-			"Workers AI：今天的免费份吃掉 35%，2026-12-08 08:00 补上，再吃就要花钱",
+			"OpenCode：5 小时已用 30%，2026-12-07 23:00 重置；本周已用 2%，2026-12-09 08:00 重置；本月已用 50%，2027-01-01 08:00 重置",
+			"Command Code：余额 $12.50；5 小时已用 25%，2026-12-07 21:00 重置；本周已用 75%，2026-12-10 08:00 重置",
+			"Workers AI：今日免费额度已用 35%，2026-12-08 08:00 重置",
 		]);
-		const [, london] = await report(createRice(options), zone("Europe/London").stamp);
-		expect(london).toBe("OpenCode：这个月吃掉 50%，2027-01-01 00:00 才补上");
+		answers["/v1/acct/default/custom-opencode/usage"] = () => new Response("", { status: 403 });
+		const [, opencode] = await report(createRice(options), zone("Europe/London").stamp);
+		expect(opencode).toBe("OpenCode：套餐不可用，可能过期了");
+		const [, , commandcode] = await report(createRice(options), zone("Europe/London").stamp);
+		expect(commandcode).toBe(
+			"Command Code：余额 $12.50；5 小时已用 25%，2026-12-07 13:00 重置；本周已用 75%，2026-12-10 00:00 重置",
+		);
 	});
 });

@@ -1,6 +1,6 @@
 import type { Notice } from "@my-agent/events";
 import { recall, type Diary } from "@my-agent/memory";
-import { hunger, type Meter } from "@my-agent/rice";
+import { feel, hunger, type Meter } from "@my-agent/rice";
 import { HOUR, zone } from "@my-agent/core";
 import { sample, type Post, type Story, type X } from "@my-agent/world";
 import { sharing } from "./rhythm";
@@ -157,7 +157,7 @@ export function appetite(meter: Meter, arrive: Arrive, stamp: (at: number) => st
 			return true;
 		},
 		async read(memo) {
-			const { hungry, left } = await meter.check(stamp);
+			const { hungry, left } = await feel(meter, stamp);
 			const told = await memo.flag("hungry");
 			await memo.put("hungry", hungry);
 			if (!hungry || told) return;

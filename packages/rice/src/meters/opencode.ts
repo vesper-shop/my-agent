@@ -1,33 +1,37 @@
 import * as v from "valibot";
 import type { Get } from "../gateway";
-import { FULL_PERCENT, shut, type Meter } from "../meter";
+import { FULL_PERCENT, type Meter, type Span, type Window } from "../meter";
 
 const PROVIDER = "custom-opencode";
 
-const Window = v.object({
+const Limit = v.object({
 	status: v.picklist(["ok", "rate-limited"]),
 	percent: v.number(),
 	resetsAt: v.string(),
 });
-const Usage = v.object({ usage: v.object({ rolling: Window, weekly: Window, monthly: Window }) });
+const Usage = v.object({ usage: v.object({ rolling: Limit, weekly: Limit, monthly: Limit }) });
 
 export const opencode = (get: Get): Meter => ({
 	id: "opencode",
 	food: "OpenCode",
-	async check(stamp) {
+	async check() {
 		const data = await get(PROVIDER, "usage");
-		if (data === null) return shut;
+		if (data === null) return null;
 		const { usage } = v.parse(Usage, data);
-		const windows: [string, v.InferOutput<typeof Window>][] = [
-			["这五小时", usage.rolling],
-			["这周", usage.weekly],
-			["这个月", usage.monthly],
+		const limits: [Span, v.InferOutput<typeof Limit>][] = [
+			["fiveHour", usage.rolling],
+			["weekly", usage.weekly],
+			["monthly", usage.monthly],
 		];
-		const [name, meter] = windows.reduce((a, b) => (b[1].percent > a[1].percent ? b : a));
-		const eaten = meter.status === "ok" ? `吃掉 ${meter.percent}%` : "吃光了";
+		const windows: Window[] = limits.map(([span, limit]) => ({
+			span,
+			percent: limit.status === "ok" ? limit.percent : 100,
+			resetAt: Date.parse(limit.resetsAt),
+		}));
 		return {
-			hungry: meter.status === "rate-limited" || meter.percent >= FULL_PERCENT,
-			left: `${name}${eaten}，${stamp(Date.parse(meter.resetsAt))} 才补上`,
+			hungry: windows.some((w) => w.percent >= FULL_PERCENT),
+			balance: null,
+			windows,
 		};
 	},
 });

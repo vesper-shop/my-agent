@@ -13,7 +13,7 @@ const Neurons = v.tuple([v.object({ neurons: v.number() })]);
 export const neurons = (analytics: Analytics, clock: () => number): Meter => ({
 	id: "workers-ai",
 	food: "Workers AI",
-	async check(stamp) {
+	async check() {
 		const day = Date.parse(new Date(clock()).toISOString().slice(0, 10));
 		const { data } = await analytics.query({
 			query: QUERY,
@@ -23,7 +23,8 @@ export const neurons = (analytics: Analytics, clock: () => number): Meter => ({
 		const percent = Math.round((used / FREE) * 100);
 		return {
 			hungry: percent >= FULL_PERCENT,
-			left: `今天的免费份吃掉 ${percent}%，${stamp(day + DAY)} 补上，再吃就要花钱`,
+			balance: null,
+			windows: [{ span: "daily", percent, resetAt: day + DAY }],
 		};
 	},
 });

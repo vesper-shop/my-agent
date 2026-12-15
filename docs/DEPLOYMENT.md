@@ -54,7 +54,7 @@ For comments on channel posts, link a discussion group, make the bot its admin a
 
 To review who joins, give the bot the channel's "Add subscribers" right and share an invite link with "Request admin approval" on. `social.json` names the channel by its numeric id, so posting keeps working when it turns private or public.
 
-Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status`, `/help`, `/x`, `/members` and `/reset <TG id>`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
+Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status`, `/help`, `/x`, `/members [filter]` and `/reset <TG id>`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
 
 ## Feishu
 
