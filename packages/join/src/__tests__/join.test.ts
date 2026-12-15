@@ -106,7 +106,7 @@ describe("join", () => {
 		await join.reply("1", "@alice");
 		refusing.times = 1;
 		await expect(join.check("1", "alice")).rejects.toThrow("Telegram is down");
-		expect(listed).toEqual(["已通过｜A（1） X @Alice"]);
+		expect(listed).toEqual(["已通过｜A（1） x.com/Alice"]);
 		await join.failed("1");
 		await join.check("1", "alice");
 		expect(approved).toEqual(["-100 1"]);
@@ -127,7 +127,7 @@ describe("join", () => {
 				quiet: false,
 			},
 		]);
-		expect(join.list()).toBe("待人工｜A（1） X @alice");
+		expect(join.list()).toBe("待人工｜A（1） x.com/alice");
 	});
 
 	it("holds after three replies", async () => {
@@ -171,7 +171,7 @@ describe("join", () => {
 				quiet: false,
 			},
 		]);
-		expect(told.map((n) => n.text)).toEqual([expect.stringContaining("A（1） X @yiming9876")]);
+		expect(told.map((n) => n.text)).toEqual([expect.stringContaining("A（1） x.com/yiming9876")]);
 	});
 
 	it("tells the owner when the applicant cannot be messaged", async () => {
@@ -243,7 +243,7 @@ describe("join", () => {
 		await join.reply("1", "@alice");
 		await join.check("1", "alice");
 		await join.request({ user: "2", chat: "-100", name: "B" });
-		expect(join.list()).toBe("问话中｜B（2）\n已通过｜A（1） X @Alice");
+		expect(join.list()).toBe("问话中｜B（2）\n已通过｜A（1） x.com/Alice");
 	});
 
 	it("reset lets a held applicant start over, but keeps members", async () => {
@@ -258,7 +258,7 @@ describe("join", () => {
 		expect(said.at(-1)).toBe(`1 ${NOW.open}`);
 		await join.reply("1", "@alice");
 		await join.check("1", "alice");
-		expect(join.reset("1")).toBe("A（1） X @Alice 已经是成员了，不用重置。");
+		expect(join.reset("1")).toBe("A（1） x.com/Alice 已经是成员了，不用重置。");
 		expect(join.reset("9")).toBe("没找到 TG id「9」的申请记录，id 可以在 /members 里看到。");
 		expect(lines()).toBe(0);
 	});

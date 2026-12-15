@@ -88,6 +88,8 @@ const COMPACTION = { reserveTokens: 80_000, backgroundTokens: 16_000, keepRecent
 const Weigh = v.object({ said: v.string() });
 const Vet = v.object({ user: v.string(), handle: v.string() });
 const Knock = v.object({ user: v.string(), text: v.string() });
+const Answer = v.object({ role: v.literal("assistant"), model: v.string(), timestamp: v.number() });
+const Rerouted = v.object({ responseModel: v.string() });
 const VET_RETRY = { maxAttempts: 5, baseDelayMs: 10_000, maxDelayMs: 120_000 };
 const Text = v.nullish(v.string(), null);
 const Count = v.nullish(v.number(), null);
@@ -454,14 +456,20 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	async status() {
+		const session = this.harness.session();
 		const awake = await this.persona.awake();
-		const busy = await this.harness.session().busy();
+		const busy = await session.busy();
+		const recent = await session.entries({}, 20);
+		const answer = recent.items
+			.flatMap((entry) => (entry.model ? entry.model.toReversed() : []))
+			.find((message) => v.is(Answer, message));
 		const jobs = this.lifecycle.jobs.list().toSorted((a, b) => a.time - b.time);
 		const next = jobs.at(0);
+		const stamp = zone(this.persona.theirs).stamp;
 		return [
-			`模型：${this.setup.model.id}`,
+			`模型：${this.setup.model.id}${answer ? `，最近一次回复实际用的是 ${v.is(Rerouted, answer) ? answer.responseModel : answer.model}（${stamp(answer.timestamp)}）` : "，还没有回复过"}`,
 			`状态：${awake ? "醒着" : "睡着"}${busy ? "，正在回复" : ""}`,
-			`待办任务：${jobs.length}${next ? `，下一个 ${next.fn} 于 ${zone(this.persona.theirs).stamp(next.time)}` : ""}`,
+			`待办任务：${jobs.length}${next ? `，下一个 ${next.fn} 于 ${stamp(next.time)}` : ""}`,
 		].join("\n");
 	}
 

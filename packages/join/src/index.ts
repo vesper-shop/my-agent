@@ -71,7 +71,7 @@ interface Who {
 }
 
 const who = ({ user, name, handle }: Who) =>
-	`${name}（${user}）${handle === null ? "" : ` X @${handle}`}`;
+	`${name}（${user}）${handle === null ? "" : ` x.com/${handle}`}`;
 
 export const notice = (applicant: Who, why: string) =>
 	`（频道的入群申请转给你人工处理了：${untrusted("applicant", who(applicant))}，${why}。括号里是申请人的 Telegram id。把这一行原样告诉ta，让ta去频道的入群申请里手动通过或拒绝。）`;

@@ -217,6 +217,25 @@ describe("telegram webhook", () => {
 		});
 	});
 
+	it("status names the model that answered", async () => {
+		const before = sent("/sendMessage").length;
+		await telegram({
+			update_id: run + 3,
+			message: {
+				message_id: run + 3,
+				date: now(),
+				text: "/status",
+				entities: [{ type: "bot_command", offset: 0, length: 7 }],
+				from: user(42),
+				chat: { id: 42, type: "private", first_name: "u" },
+			},
+		});
+		await waitFor(() => sent("/sendMessage").length > before);
+		expect(bodies("/sendMessage").slice(before).at(-1).text).toContain(
+			"模型：local，最近一次回复实际用的是 local-served（",
+		);
+	});
+
 	it("prompt", async () => {
 		expect(mock.tools).toContain("memory_search");
 		const [system, ...rest] = lastPrompt();

@@ -229,7 +229,7 @@ function completion(raw: string): string {
 		id: "chatcmpl-e2e",
 		object: "chat.completion.chunk",
 		created: 0,
-		model: "local",
+		model: "local-served",
 		choices: [
 			{
 				index: 0,
