@@ -1,10 +1,10 @@
 import { HOUR, tool } from "@my-agent/core";
 import * as v from "valibot";
-import { createFollows, type Linked } from "./follows";
+import { createAccount, type Account } from "./account";
 import { createStatus, type Status } from "./status";
 import { createTimeline, type Post } from "./timeline";
 
-export type { Linked } from "./follows";
+export type { Account } from "./account";
 export { retell } from "./retell";
 export { statusLinks, type Status } from "./status";
 export type { Post } from "./timeline";
@@ -15,13 +15,13 @@ export interface X {
 		since: string | null,
 	): Promise<{ posts: Post[]; since: string | null }>;
 	status(handle: string, id: string): Promise<Status>;
-	linked(owner: string, handle: string): Promise<Linked | null>;
+	account(owner: string, handle: string): Promise<Account | null>;
 }
 
 const SAMPLE = 10;
 
 export function createX(): X {
-	return { timeline: createTimeline(), status: createStatus(), linked: createFollows() };
+	return { timeline: createTimeline(), status: createStatus(), account: createAccount() };
 }
 
 export function sample(handles: string[], random: () => number) {

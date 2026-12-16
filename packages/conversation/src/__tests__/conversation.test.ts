@@ -31,6 +31,7 @@ function setup(sql = nodeSql()) {
 		},
 		image: async () => new Blob(),
 		approve: async () => {},
+		remove: async () => {},
 	};
 	const conversation = createConversation({
 		sql,

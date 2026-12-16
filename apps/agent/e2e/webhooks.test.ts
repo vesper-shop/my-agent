@@ -551,10 +551,6 @@ describe("routes", () => {
 		expect(await response.json()).toEqual({ ok: true });
 	});
 
-	it("has no x login page; owners ask for the link with /x", async () => {
-		expect((await fetch(`${dev.url}/x/login?principal=e2e`)).status).toBe(404);
-	});
-
 	it("x callback needs a code from an owner", async () => {
 		const missing = await fetch(`${dev.url}/x/callback?state=e2e.1`);
 		expect(missing.status).toBe(400);

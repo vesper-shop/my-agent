@@ -154,13 +154,16 @@ export function userMessage(e: Engine, s: Snapshot, text: string): Snapshot {
 		drives: satisfy(s.drives, "connection", 0.15),
 		relationship: contact(s.relationship, s.at),
 		ledger: { ...s.ledger, awaitingReply: false, crisisCheckIn: false },
-		turn: { ...FRESH_TURN, unread: true },
+		turn: { ...s.turn, unread: true },
 		signals: signals(s.user, { length: text.length, localHour: hour }),
 		user: recordUserMessage(s.user, text.length, hour, s.at),
 	};
 }
 
-export const wake = (s: Snapshot): Snapshot => ({ ...s, turn: FRESH_TURN });
+export const wake = (s: Snapshot): Snapshot => ({
+	...s,
+	turn: { ...FRESH_TURN, unread: s.turn.unread },
+});
 
 export function companionMessage(e: Engine, s: Snapshot): Snapshot {
 	return { ...s, body: spend(s.body, e.traits, stakes(s)) };

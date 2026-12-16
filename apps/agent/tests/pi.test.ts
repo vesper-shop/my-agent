@@ -161,6 +161,58 @@ describe("pi extensions", () => {
 		expect(events.replying()).toBe(false);
 	});
 
+	it("a message arriving mid-run does not send her closing note", async () => {
+		const faux = fauxProvider();
+		const models = createModels();
+		models.setProvider(faux.provider);
+		const said: string[] = [];
+		const events = createEvents({
+			sql: nodeSql(),
+			timezone: "Asia/Shanghai",
+			theirs: "Asia/Shanghai",
+		});
+		const persona = createPersona({
+			character,
+			theirs: null,
+			store: { load: async () => null, save: async () => {} },
+			decide: null,
+			say: async (m) => {
+				said.push(m.text);
+				await persona.observe({ kind: "user", text: "不用收拾" });
+			},
+			room: () => "comment",
+			clock: Date.now,
+			random: () => 0.5,
+		});
+		events.push({
+			chat: null,
+			id: "e:1",
+			text: "复联五毁灭日",
+			at: Date.now(),
+			ref: 6,
+			user: true,
+			quiet: false,
+		});
+		events.done(["e:1"], true);
+		const registry = createRegistry();
+		registry.install(personaExtension(persona, events));
+		faux.setResponses([
+			fauxAssistantMessage([fauxToolCall("send", { text: "无字幕都能看，真猛", to: 6 })], {
+				stopReason: "toolUse",
+			}),
+			fauxAssistantMessage("Commented on his reply."),
+		]);
+		const harness = await Harness.open(new MemoryStorage(), { models, registry }, context);
+		const model = faux.getModel();
+		const root = await harness.root(context, {
+			agent: { model: { provider: model.provider, modelId: model.id } },
+		});
+		const submission = await root.submit({ type: "input", content: "复联五毁灭日" }, context);
+		expect(await submission.wait(context)).toMatchObject({ status: "done" });
+		await harness.close(context);
+		expect(said).toEqual(["无字幕都能看，真猛"]);
+	});
+
 	async function sleep(at: number) {
 		const faux = fauxProvider();
 		const models = createModels();

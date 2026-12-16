@@ -299,6 +299,8 @@ describe("createPersona", () => {
 			expect(await tool("send").execute({ text: "嗯", to: null })).toBe("sent");
 		expect(await tool("send").execute({ text: "还有", to: null })).toContain("limit");
 		await persona.observe({ kind: "user", text: "然后呢" });
+		expect(await tool("send").execute({ text: "然后", to: null })).toContain("limit");
+		await persona.observe({ kind: "wake" });
 		expect(await tool("send").execute({ text: "然后", to: null })).toBe("sent");
 	});
 

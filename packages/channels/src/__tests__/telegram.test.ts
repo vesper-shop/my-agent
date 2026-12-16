@@ -369,6 +369,11 @@ describe("telegram", () => {
 		expect(api.bodies("/bott/approveChatJoinRequest")).toEqual([{ chat_id: "-200", user_id: 7 }]);
 	});
 
+	it("remove", async () => {
+		await telegram().channel.remove("-200", "7");
+		expect(api.bodies("/bott/unbanChatMember")).toEqual([{ chat_id: "-200", user_id: 7 }]);
+	});
+
 	it("reaction", async () => {
 		await telegram().channel.react("42", "7", "hug");
 		expect(api.bodies("/bott/setMessageReaction")).toEqual([
@@ -439,6 +444,10 @@ describe("telegram commands", () => {
 					description: "查看频道成员与对应的 X，可加名字、TG id 或 X 用户名筛选",
 				},
 				{ command: "reset", description: "清掉一位申请人的审核记录，让ta重新申请：/reset <TG id>" },
+				{
+					command: "remove",
+					description: "把一位成员移出频道并清掉记录，ta再申请会重新审核：/remove <TG id>",
+				},
 			],
 			scope: { type: "chat", chat_id: 42 },
 		});

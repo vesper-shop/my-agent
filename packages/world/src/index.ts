@@ -11,7 +11,7 @@ export {
 	retell,
 	sample,
 	statusLinks,
-	type Linked,
+	type Account,
 	type Post,
 	type Status,
 	type X,

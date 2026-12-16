@@ -38,6 +38,7 @@ function fakeAdapter(): ChannelAdapter {
 		unsend: async () => {},
 		image: async () => new Blob(),
 		approve: async () => {},
+		remove: async () => {},
 	};
 	return {
 		channel,

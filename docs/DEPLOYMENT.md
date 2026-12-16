@@ -52,9 +52,9 @@ curl "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/setWebhook" \
 
 For comments on channel posts, link a discussion group, make the bot its admin and add the channel id to `OWNERS`.
 
-To review who joins, give the bot the channel's "Add subscribers" right and share an invite link with "Request admin approval" on. `social.json` names the channel by its numeric id, so posting keeps working when it turns private or public.
+To review who joins, give the bot the channel's "Add subscribers" and "Ban users" rights (the latter for `/remove`, which does not ban) and share an invite link with "Request admin approval" on. `social.json` names the channel by its numeric id, so posting keeps working when it turns private or public.
 
-Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status`, `/help`, `/x`, `/members [filter]` and `/reset <TG id>`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
+Telegram users in `OWNERS` (`telegram:<user id>`) can run `/status`, `/help`, `/x`, `/members [filter]`, `/reset <TG id>` and `/remove <TG id>`. Each Worker instance registers them as a command menu for those users' chats only, on its first webhook.
 
 ## Feishu
 
@@ -76,8 +76,8 @@ cf email-routing rules create --zone <zone-id> --body '{"enabled":true,"matchers
 
 `IMAGES` re-encodes pictures for `look` (Free: 5,000 transformations a month, never billed).
 
-Gateway `default` has two dynamic routes. `companion`, for every turn: OpenCode Go `deepseek-v4-pro` → DeepSeek `deepseek-v4-pro` (no retries for either) → Command Code `deepseek/deepseek-v4-pro` → Command Code `deepseek/deepseek-v4.1-flash`. Command Code comes last because it alone serves the vision model `look` needs, so its quota is kept for that. `look`, only for describing an image: Command Code `deepseek/deepseek-v4-flash-vision-exp`; no provider offers a v4.1 vision model yet. Called on `/compat` with `CF_AIG_TOKEN`, since the AI binding skips custom providers (`custom-<slug>`). Upstream keys live in Provider Keys.
+Gateway `default` has two dynamic routes. `companion`, for every turn (text only): OpenCode Go → Command Code → DeepSeek, all `deepseek-v4-pro`, no retries. `look`, for describing an image: Command Code `deepseek/deepseek-v4.1-flash`, which reads images. Called on `/compat` with `CF_AIG_TOKEN`, since the AI binding skips custom providers (`custom-<slug>`). Upstream keys live in Provider Keys.
 
 Gateway logs: 100,000 kept, oldest deleted first.
 
-Command Code's balance and usage windows (`/v1/billing/credits`) sit outside its `/provider/v1` API, so Appetite reads them through a second custom provider, `commandcode-api` with base URL `https://api.commandcode.ai/v1`, which carries the same Command Code key in Provider Keys.
+Command Code's usage (`/v1/billing/credits`) is read through a second custom provider, `commandcode-api` (`https://api.commandcode.ai/v1`). Its key is the `default_commandcode_default` secret duplicated as `default_commandcode-api_default`.

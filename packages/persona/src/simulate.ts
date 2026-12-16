@@ -101,7 +101,7 @@ export function simulate(options: {
 
 	const apply = (ev: SimEvent) => {
 		s = engine.advance(e, s, ev.at);
-		if ("user" in ev) s = engine.userMessage(e, s, ev.user);
+		if ("user" in ev) s = engine.wake(engine.userMessage(e, s, ev.user));
 		else if ("appraise" in ev) {
 			const before = s.emotions.length;
 			const r = engine.feel(e, s, ev.appraise);

@@ -89,6 +89,7 @@ const Weigh = v.object({ said: v.string() });
 const Vet = v.object({ user: v.string(), handle: v.string() });
 const Knock = v.object({ user: v.string(), text: v.string() });
 const Seen = v.object({ provider: v.string(), model: v.string(), at: v.number() });
+const NO_DOOR = "这个账号没有要审核的频道。";
 const VET_RETRY = { maxAttempts: 5, baseDelayMs: 10_000, maxDelayMs: 120_000 };
 const Text = v.nullish(v.string(), null);
 const Count = v.nullish(v.number(), null);
@@ -443,7 +444,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	async xLogin(redirect: string) {
-		if (!this.xSession) throw new Error("X is not configured for this principal");
+		if (!this.xSession) return "这个账号没有配置 X。";
 		return this.xSession.begin(redirect, `${this.ctx.id.name}.${crypto.randomUUID()}`);
 	}
 
@@ -453,11 +454,15 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	async members(query: string) {
-		return this.door().list(query);
+		return this.join ? this.join.list(query) : NO_DOOR;
 	}
 
 	async reset(user: string) {
-		return this.door().reset(user);
+		return this.join ? this.join.reset(user) : NO_DOOR;
+	}
+
+	async remove(user: string) {
+		return this.join ? this.join.remove(user) : NO_DOOR;
 	}
 
 	async status() {
@@ -560,7 +565,9 @@ class CompanionObject extends DurableObject<CloudBindings> {
 				await channel("telegram").send({ chatId: user, replyTo: null }, text, null);
 			},
 			approve: (chat, user) => channel("telegram").approve(chat, user),
-			linked: (handle) => this.x.linked(owner, handle),
+			kick: (chat, user) => channel("telegram").remove(chat, user),
+			account: (handle) => this.x.account(owner, handle),
+			decide: this.decide,
 			vet: async (user, handle) => {
 				await this.lifecycle.jobs.push({
 					id: `vet:${user}`,
@@ -625,7 +632,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		const same = queued.chat === this.conversation.current();
 		const busy = (await this.harness.session().busy()) || (await this.harness.pending()).length > 0;
 		if (busy && !same) return { rescheduleAt: Date.now() + BUSY_RETRY_MS };
-		if (!busy) await this.persona.observe({ kind: "wake" });
+		if (!busy || queued.said) await this.persona.observe({ kind: "wake" });
 		this.persona.recall(queued.said);
 		if (queued.said) await this.memory.recall(queued.said);
 		await this.harness.submit(`${await brief(this.persona, this.modules)}\n${queued.input}`, {

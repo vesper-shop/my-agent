@@ -21,6 +21,7 @@ function setup(decide: Decide | null = null) {
 		unsend: async () => {},
 		image: async () => new Blob(),
 		approve: async () => {},
+		remove: async () => {},
 	};
 	const sql = nodeSql();
 	const conversation = createConversation({

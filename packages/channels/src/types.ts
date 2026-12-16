@@ -97,6 +97,7 @@ export const COMMANDS = {
 	x: "获取 X 登录链接",
 	members: "查看频道成员与对应的 X，可加名字、TG id 或 X 用户名筛选",
 	reset: "清掉一位申请人的审核记录，让ta重新申请：/reset <TG id>",
+	remove: "把一位成员移出频道并清掉记录，ta再申请会重新审核：/remove <TG id>",
 } as const;
 export type Command = keyof typeof COMMANDS;
 
@@ -134,6 +135,7 @@ export interface Channel {
 	unsend(chatId: string, messageId: string): Promise<void>;
 	image(ref: string): Promise<Blob>;
 	approve(chatId: string, userId: string): Promise<void>;
+	remove(chatId: string, userId: string): Promise<void>;
 }
 
 export interface ChannelAdapter {

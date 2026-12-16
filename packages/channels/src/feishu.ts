@@ -334,6 +334,9 @@ export function createFeishu(config: FeishuConfig): ChannelAdapter {
 		async approve() {
 			throw new Error("Feishu has no join requests");
 		},
+		async remove() {
+			throw new Error("Feishu has no channel members to remove");
+		},
 	};
 
 	function webhook(onMessage: OnMessage): (request: Request) => Promise<Response> {

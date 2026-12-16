@@ -17,8 +17,6 @@ const HELP = Object.entries(COMMANDS)
 	.map(([name, description]) => `/${name} — ${description}`)
 	.join("\n");
 
-const NO_DOOR = "这个账号没有要审核的频道。";
-
 const ANSWERS: {
 	[name in Command]: (
 		companion: ReturnType<typeof Companion.get>,
@@ -28,10 +26,10 @@ const ANSWERS: {
 } = {
 	status: (companion) => companion.status(),
 	help: async () => HELP,
-	x: (companion, _command, origin) =>
-		companion.xLogin(`${origin}/x/callback`).catch(() => "这个账号没有配置 X。"),
-	members: (companion, command) => companion.members(command.args).catch(() => NO_DOOR),
-	reset: (companion, command) => companion.reset(command.args).catch(() => NO_DOOR),
+	x: (companion, _command, origin) => companion.xLogin(`${origin}/x/callback`),
+	members: (companion, command) => companion.members(command.args),
+	reset: (companion, command) => companion.reset(command.args),
+	remove: (companion, command) => companion.remove(command.args),
 };
 
 async function answer(principal: string, command: InboundCommand, origin: string) {

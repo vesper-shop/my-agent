@@ -276,42 +276,49 @@ describe("status", () => {
 	});
 });
 
-describe("x follows", () => {
+describe("x account", () => {
 	function lists(pages: Record<string, object>) {
-		const asked: string[] = [];
 		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
 			const { pathname, searchParams } = new URL(new Request(input, init).url);
-			const key = `${pathname} ${searchParams.get("cursor")}`;
-			asked.push(key);
-			return Response.json(pages[key]);
+			const page = pages[`${pathname} ${searchParams.get("cursor")}`];
+			return page
+				? Response.json(page)
+				: Response.json({ code: 404, results: [] }, { status: 404 });
 		});
-		return asked;
 	}
-	const user = (id: string, screen_name: string) => ({ id, screen_name });
-
-	it("pages through following, then followers", async () => {
-		const asked = lists({
-			"/2/profile/me/following null": { results: [user("1", "bob")], cursor: { bottom: "c1" } },
-			"/2/profile/me/following c1": { results: [], cursor: { bottom: "c2" } },
-			"/2/profile/me/followers null": {
-				results: [user("2", "carol"), user("3", "Alice")],
-				cursor: { bottom: "c3" },
-			},
-		});
-		expect(await createX().linked("me", "ALICE")).toEqual({ id: "3", handle: "Alice" });
-		expect(asked).toEqual([
-			"/2/profile/me/following null",
-			"/2/profile/me/following c1",
-			"/2/profile/me/followers null",
-		]);
+	const user = (screen_name: string, description: string | null) => ({
+		screen_name,
+		description,
+	});
+	const post = (text: string, author: string) => ({
+		text,
+		author: user(author, `${author}'s bio`),
 	});
 
-	it("stranger", async () => {
+	it("reads what they post and follow, and whether the owner follows them", async () => {
 		lists({
-			"/2/profile/me/following null": { results: [user("1", "bob")], cursor: { bottom: null } },
-			"/2/profile/me/followers null": { results: [user("1", "bob")], cursor: { bottom: "c1" } },
-			"/2/profile/me/followers c1": { results: [user("1", "bob")], cursor: { bottom: "c1" } },
+			"/2/profile/Ann/following null": {
+				results: [user("promo", "🔞 18+"), user("dev", null)],
+				cursor: { bottom: "x" },
+			},
+			"/2/profile/Ann/statuses null": { results: [post("hi", "ann"), post("retweeted", "dev")] },
+			"/2/profile/me/following null": { results: [user("bob", null)], cursor: { bottom: "c1" } },
+			"/2/profile/me/following c1": { results: [user("ANN", null)], cursor: { bottom: "c2" } },
 		});
-		expect(await createX().linked("me", "alice")).toBeNull();
+		expect(await createX().account("me", "Ann")).toEqual({
+			followed: true,
+			bio: "ann's bio",
+			posts: ["hi"],
+			follows: ["@promo: 🔞 18+", "@dev"],
+		});
+	});
+
+	it("an account that is not there", async () => {
+		vi.useFakeTimers();
+		lists({});
+		const found = createX().account("me", "nobody");
+		await vi.runAllTimersAsync();
+		expect(await found).toBeNull();
+		vi.useRealTimers();
 	});
 });

@@ -108,33 +108,24 @@ describe("deliver", () => {
 		expect(receive).not.toHaveBeenCalled();
 	});
 
-	it("answers /x with the X sign-in link, or says X is not set up", async () => {
+	it("answers /x with the X sign-in link", async () => {
 		await deliver(command("x"), ORIGIN);
 		expect(xLogin).toHaveBeenCalledWith("https://agent.example/x/callback");
 		await vi.waitFor(() =>
 			expect(send.mock.lastCall?.[1]).toContain("https://x.com/i/oauth2/authorize"),
 		);
-		xLogin.mockRejectedValueOnce(new Error("X is not configured for this principal"));
-		await deliver(command("x"), ORIGIN);
-		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有配置 X。"));
 	});
 
-	it("answers /members, or says there is no channel", async () => {
+	it("answers /members", async () => {
 		await deliver(command("members", "42", "A"), ORIGIN);
 		expect(members).toHaveBeenCalledWith("A");
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已通过｜A（1）"));
-		members.mockRejectedValueOnce(new Error("No channel to review joins for"));
-		await deliver(command("members"), ORIGIN);
-		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有要审核的频道。"));
 	});
 
-	it("answers /reset with the user it names, or says there is no channel", async () => {
+	it("answers /reset with the user it names", async () => {
 		await deliver(command("reset", "42", "77"), ORIGIN);
 		expect(reset).toHaveBeenCalledWith("77");
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已清掉 77"));
-		reset.mockRejectedValueOnce(new Error("No channel to review joins for"));
-		await deliver(command("reset", "42", "77"), ORIGIN);
-		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("这个账号没有要审核的频道。"));
 	});
 
 	it("drops commands from a sender not in OWNERS", async () => {

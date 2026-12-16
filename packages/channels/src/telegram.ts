@@ -128,6 +128,9 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 		async approve(chatId, userId) {
 			await api.approveChatJoinRequest(chatId, Number(userId));
 		},
+		async remove(chatId, userId) {
+			await api.unbanChatMember(chatId, Number(userId));
+		},
 	};
 
 	function attachment(message: Message): Attachment | null {

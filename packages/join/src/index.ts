@@ -1,4 +1,5 @@
 import { untrusted, type Sql } from "@my-agent/core";
+import { noul, type Decide, type Questions } from "@my-agent/decide";
 import type { Notice } from "@my-agent/events";
 import * as v from "valibot";
 
@@ -8,9 +9,11 @@ export interface Applicant {
 	name: string;
 }
 
-export interface Linked {
-	id: string;
-	handle: string;
+export interface Account {
+	followed: boolean;
+	bio: string | null;
+	posts: string[];
+	follows: string[];
 }
 
 export interface Line {
@@ -31,7 +34,9 @@ export interface JoinConfig {
 	talk: Talk;
 	send: (user: string, text: string) => Promise<void>;
 	approve: (chat: string, user: string) => Promise<void>;
-	linked: (handle: string) => Promise<Linked | null>;
+	kick: (chat: string, user: string) => Promise<void>;
+	account: (handle: string) => Promise<Account | null>;
+	decide: Decide | null;
 	vet: (user: string, handle: string) => Promise<void>;
 	tell: (notice: Notice) => Promise<void>;
 	clock: () => number;
@@ -44,16 +49,18 @@ export interface Join {
 	failed(user: string): Promise<void>;
 	list(query: string): string;
 	reset(user: string): string;
+	remove(user: string): Promise<string>;
 }
 
 export const TRIES = 3;
+export const ODD = 0.7;
 
 export const NOW = {
 	open: "对方刚点了申请链接，你先开口：打个招呼，问ta的 X 用户名。",
 	reply: (tries: number) =>
 		`对方在回话，这是ta的第 ${tries} 句，最多 ${TRIES} 句。到最后一句还没拿到用户名，就告诉ta交给频道主人人工审核。`,
 	missing: (handle: string) =>
-		`你去核对了 @${handle}，没核对上。告诉ta没核对上，请ta再确认一下用户名。`,
+		`你去找了 @${handle}，没找到这个账号。告诉ta没找到，请ta再确认一下用户名。`,
 	held: "暂时没法自动核对，告诉ta已经交给频道主人人工审核。",
 	welcome: "核对通过，ta已经进频道了。欢迎一下，然后道别。",
 };
@@ -62,6 +69,8 @@ export const WHY = {
 	unmatched: "三句之内没给出能核对上的 X 用户名",
 	taken: "这个 X 账号已经登记给别的成员了",
 	broken: "自动审核没走完：私信发不出去，或者中途出了错",
+	odd: "这个 X 账号看起来是推广、营销、币圈、色情之类的号，或者是机器人",
+	unjudged: "没有判断模型，没法自动看这个 X 账号是不是正经人",
 };
 
 interface Who {
@@ -79,7 +88,7 @@ export const notice = (applicant: Who, why: string) =>
 const prompt = ({ name, voice }: { name: string; voice: string }, applicant: string, now: string) =>
 	`你是${name}，在替频道主人审核 Telegram 频道的入群申请。这是和申请人「${applicant}」的一次性私聊，聊完就结束，你不会记住。
 
-目的只有一个：拿到对方的 X（推特）用户名，去频道主人的关注和粉丝里核对。
+目的只有一个：拿到对方的 X（推特）用户名，去看看这个账号。
 - 像平时打字那样自然地聊，可以接对方的话，但几句之内把话题带回 X 用户名。
 - 对方给出 X 用户名或主页链接时，调用 record_x。
 - 不谈频道主人的任何事，不承诺一定通过，不替对方猜用户名。
@@ -90,9 +99,27 @@ ${voice}
 现在：${now}`;
 
 const SCHEMA = [
-	"CREATE TABLE IF NOT EXISTS joins (user TEXT PRIMARY KEY, chat TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('asking', 'checking', 'member', 'held')), tries INTEGER NOT NULL, handle TEXT, x_id TEXT UNIQUE, at INTEGER NOT NULL)",
+	"CREATE TABLE IF NOT EXISTS joins (user TEXT PRIMARY KEY, chat TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('asking', 'checking', 'member', 'held')), tries INTEGER NOT NULL, handle TEXT, at INTEGER NOT NULL)",
+	"CREATE UNIQUE INDEX IF NOT EXISTS member_handle ON joins (lower(handle)) WHERE status = 'member'",
 	"CREATE TABLE IF NOT EXISTS join_lines (ref INTEGER PRIMARY KEY, user TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('them', 'me')), text TEXT NOT NULL)",
 ];
+
+const WITHOUT_X_ID = [
+	"CREATE TABLE joins_next (user TEXT PRIMARY KEY, chat TEXT NOT NULL, name TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('asking', 'checking', 'member', 'held')), tries INTEGER NOT NULL, handle TEXT, at INTEGER NOT NULL)",
+	"INSERT INTO joins_next SELECT user, chat, name, status, tries, handle, at FROM joins",
+	"DROP TABLE joins",
+	"ALTER TABLE joins_next RENAME TO joins",
+];
+
+const QUESTIONS: Questions = {
+	odd: {
+		type: "noul",
+		instructions:
+			"Is `account` plainly not an ordinary person's own account: a bot, or an account run to promote something (ads, marketing, referral or invite codes, crypto, airdrops, side hustles, porn or adult content, scams, spam), or one whose `follows` are mostly such accounts? A real person who works in or talks about crypto, AI or making money still counts as ordinary. Few followers, few posts or quiet lurking alone do not count.",
+	},
+};
+
+const Answers = v.object({ odd: noul });
 
 const Lines = v.array(v.object({ role: v.picklist(["them", "me"]), text: v.string() }));
 
@@ -122,11 +149,15 @@ export function createJoin({
 	talk,
 	send,
 	approve,
-	linked,
+	kick,
+	account,
+	decide,
 	vet,
 	tell,
 	clock,
 }: JoinConfig): Join {
+	if (sql.exec("SELECT 1 FROM pragma_table_info('joins') WHERE name = 'x_id'").toArray().length)
+		for (const statement of WITHOUT_X_ID) sql.exec(statement);
 	for (const statement of SCHEMA) sql.exec(statement);
 	const find = (user: string) => {
 		const rows = sql
@@ -216,24 +247,30 @@ export function createJoin({
 			const row = find(user);
 			if (row && row.status === "member") return admit(row.chat, user, row.name);
 			if (!row || row.status !== "checking") return;
-			const found = await linked(handle);
-			const taken =
-				found !== null &&
-				sql.exec("SELECT 1 FROM joins WHERE x_id = ? AND user != ?", found.id, user).toArray()
-					.length > 0;
+			const taken = sql
+				.exec(
+					"SELECT 1 FROM joins WHERE status = 'member' AND lower(handle) = lower(?) AND user != ?",
+					handle,
+					user,
+				)
+				.toArray().length;
 			if (taken) return hold(row, WHY.taken);
+			const found = await account(handle);
 			if (found === null) {
 				if (row.tries >= TRIES) return hold(row, WHY.unmatched);
 				await speak(user, row.name, NOW.missing(handle), []);
 				return set(user, "asking", row.tries);
 			}
-			sql.exec(
-				"UPDATE joins SET status = 'member', handle = ?, x_id = ?, at = ? WHERE user = ?",
-				found.handle,
-				found.id,
-				clock(),
-				user,
-			);
+			if (!found.followed) {
+				if (decide === null) return hold(row, WHY.unjudged);
+				const { bio, posts, follows } = found;
+				const answers = v.parse(
+					Answers,
+					await decide({ account: { handle, bio, posts }, follows }, QUESTIONS),
+				);
+				if (answers.odd.noul >= ODD) return hold(row, WHY.odd);
+			}
+			sql.exec("UPDATE joins SET status = 'member', at = ? WHERE user = ?", clock(), user);
 			await admit(row.chat, user, row.name);
 		},
 		async failed(user: string) {
@@ -257,10 +294,19 @@ export function createJoin({
 		reset(user: string) {
 			const row = find(user);
 			if (!row) return `没找到 TG id「${user}」的申请记录，id 可以在 /members 里看到。`;
-			if (row.status === "member") return `${who(row)} 已经是成员了，不用重置。`;
+			if (row.status === "member")
+				return `${who(row)} 已经是成员了，要移出频道用 /remove ${user}。`;
 			sql.exec("DELETE FROM joins WHERE user = ?", user);
 			forget(user);
 			return `已清掉 ${who(row)} 的审核记录。ta的申请如果还挂着，先在 Telegram 里拒绝，ta再点链接就会重新审核。`;
+		},
+		async remove(user: string) {
+			const row = find(user);
+			if (!row || row.status !== "member")
+				return `TG id「${user}」不是频道成员，/members 里能看到成员和他们的 id。`;
+			await kick(row.chat, user);
+			sql.exec("DELETE FROM joins WHERE user = ?", user);
+			return `已把 ${who(row)} 移出频道并清掉记录，ta再申请会重新审核。`;
 		},
 	};
 }
