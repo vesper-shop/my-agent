@@ -351,7 +351,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	private readonly registry = createRegistry();
 	readonly harness = new PiHarness({
 		harness: ({ storage, context, instrument }) => {
-			this.registry.install(personaExtension(this.persona, this.events));
+			this.registry.install(personaExtension(this.persona, () => this.events.settle()));
 			this.registry.install(failuresExtension);
 			for (const module of this.modules) this.registry.install(moduleExtension(module));
 			this.registry.install(
@@ -562,7 +562,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			self: { name: this.persona.character.name, voice: this.persona.character.voice },
 			talk: (system, chat) => converse(this.setup, system, chat),
 			send: async (user, text) => {
-				await channel("telegram").send({ chatId: user, replyTo: null }, text, null);
+				await channel("telegram").send({ chatId: user, thread: null }, text, null);
 			},
 			approve: (chat, user) => channel("telegram").approve(chat, user),
 			kick: (chat, user) => channel("telegram").remove(chat, user),
@@ -593,9 +593,9 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	private place(): Place {
-		const here = this.conversation.here();
-		if (here === null) throw new Error("No turn has begun in any chat");
-		return here.direct ? "direct" : "group";
+		const direct = this.conversation.direct();
+		if (direct === null) throw new Error("No turn has begun in any chat");
+		return direct ? "direct" : "group";
 	}
 
 	private recent() {

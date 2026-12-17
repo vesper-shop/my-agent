@@ -60,11 +60,10 @@ describe("feishu", () => {
 				senderId: "ou_1",
 				eventId: "ev1",
 				messageId: "om_1",
-				address: { chatId: "oc_1", replyTo: null },
+				address: { chatId: "oc_1", thread: null },
 				text: "在吗",
 				attachment: null,
 				quoted: null,
-				thread: null,
 				origin: null,
 				from: null,
 				addressed: true,
@@ -199,8 +198,8 @@ describe("feishu channel", () => {
 
 	it("token cache", async () => {
 		const { channel } = feishu();
-		expect(await channel.send({ chatId: "oc_1", replyTo: null }, "早", null)).toBe("om_sent");
-		await channel.send({ chatId: "oc_1", replyTo: null }, "晚安", null);
+		expect(await channel.send({ chatId: "oc_1", thread: null }, "早", null)).toBe("om_sent");
+		await channel.send({ chatId: "oc_1", thread: null }, "晚安", null);
 		expect(api.bodies("/tenant_access_token/internal")).toEqual([
 			{ app_id: "cli", app_secret: "s" },
 		]);
@@ -212,7 +211,7 @@ describe("feishu channel", () => {
 	});
 
 	it("send quote", async () => {
-		await feishu().channel.send({ chatId: "oc_1", replyTo: null }, "早", "om_5");
+		await feishu().channel.send({ chatId: "oc_1", thread: null }, "早", "om_5");
 		expect(api.bodies("/im/v1/messages/om_5/reply")).toEqual([
 			{ msg_type: "text", content: JSON.stringify({ text: "早" }) },
 		]);
@@ -247,7 +246,11 @@ describe("feishu channel", () => {
 	});
 
 	it("sticker", async () => {
-		await feishu().channel.sticker({ chatId: "oc_1", replyTo: null }, `${api.url}/sticker.webp`);
+		await feishu().channel.sticker(
+			{ chatId: "oc_1", thread: null },
+			`${api.url}/sticker.webp`,
+			null,
+		);
 		expect(api.calls.some((c) => c.path === "/sticker.webp")).toBe(true);
 		expect(api.bodies("/im/v1/messages").at(-1)).toEqual({
 			receive_id: "oc_1",
@@ -258,7 +261,7 @@ describe("feishu channel", () => {
 
 	it("photo", async () => {
 		expect(
-			await feishu().channel.photo({ chatId: "oc_1", replyTo: null }, new Blob(["jpeg"])),
+			await feishu().channel.photo({ chatId: "oc_1", thread: null }, new Blob(["jpeg"]), null),
 		).toBe("om_sent");
 		const upload = api.calls.findLast((c) => c.path.endsWith("/im/v1/images"));
 		expect(upload?.body).toContain('filename="drawing.jpg"');

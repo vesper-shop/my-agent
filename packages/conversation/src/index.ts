@@ -34,7 +34,7 @@ export interface Utterance {
 	to: number | null;
 }
 
-export interface Chat {
+export interface Place {
 	direct: boolean;
 	comment: boolean;
 }
@@ -46,8 +46,8 @@ export interface Conversation {
 	begin(chat: string): void;
 	mark(post: InboundText): void;
 	say(utterance: Utterance): Promise<void>;
-	here(): Chat | null;
-	where(to: number | null): Chat | null;
+	direct(): boolean | null;
+	where(to: number | null): Place | null;
 	sticker(url: string, to: number | null): Promise<void>;
 	photo(image: Blob, text: string, to: number | null): Promise<void>;
 	unsend(): Promise<string>;
@@ -63,6 +63,7 @@ const CHAT = `CREATE TABLE IF NOT EXISTS chat (
 	ref INTEGER PRIMARY KEY,
 	chat TEXT NOT NULL,
 	message_id TEXT NOT NULL,
+	thread TEXT,
 	role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
 	text TEXT NOT NULL,
 	at INTEGER NOT NULL,
@@ -74,9 +75,6 @@ const SCHEMA = [
 		key TEXT PRIMARY KEY,
 		channel TEXT NOT NULL CHECK (channel IN ('telegram', 'feishu')),
 		chat_id TEXT NOT NULL,
-		message_id TEXT NOT NULL,
-		reply_to TEXT,
-		comment INTEGER NOT NULL CHECK (comment IN (0, 1)),
 		direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
 		at INTEGER NOT NULL
 	)`,
@@ -95,7 +93,7 @@ const CHAT_BY_CHAT = [
 	"DROP TABLE chat_old",
 ];
 const FROM_LAST_MESSAGE = [
-	"INSERT OR IGNORE INTO chats (key, channel, chat_id, message_id, reply_to, comment, direct, at) SELECT channel || ':' || chat_id, channel, chat_id, message_id, reply_to, comment, reply_to IS NULL, 0 FROM last_message",
+	"INSERT OR IGNORE INTO chats (key, channel, chat_id, direct, at) SELECT channel || ':' || chat_id, channel, chat_id, reply_to IS NULL, 0 FROM last_message",
 	"INSERT OR IGNORE INTO turn (id, key) SELECT 1, channel || ':' || chat_id FROM last_message",
 	"DROP TABLE last_message",
 ];
@@ -103,10 +101,17 @@ const FROM_LAST_MESSAGE = [
 const Ref = v.tuple([v.object({ ref: v.number() })]);
 const QuotedRows = v.array(v.object({ role: v.picklist(["user", "assistant"]), text: v.string() }));
 const Answered = v.array(
-	v.object({ chat: v.string(), message_id: v.string(), buried: v.picklist([0, 1]) }),
+	v.object({
+		chat: v.string(),
+		message_id: v.string(),
+		thread: v.nullable(v.string()),
+		direct: v.picklist([0, 1]),
+		comment: v.picklist([0, 1]),
+		buried: v.picklist([0, 1]),
+	}),
 );
 const Keys = v.array(v.object({ key: v.string() }));
-const Here = v.array(v.object({ direct: v.picklist([0, 1]), comment: v.picklist([0, 1]) }));
+const Direct = v.array(v.object({ direct: v.picklist([0, 1]) }));
 const Owner = v.array(v.object({ chat: v.string() }));
 const Sent = v.array(
 	v.object({
@@ -122,7 +127,6 @@ const Row = v.tuple([
 		key: v.string(),
 		channel: v.picklist(["telegram", "feishu"]),
 		chat_id: v.string(),
-		reply_to: v.nullable(v.string()),
 		direct: v.picklist([0, 1]),
 	}),
 ]);
@@ -140,10 +144,13 @@ export function createConversation(options: ConversationOptions): Conversation {
 	if (has("chat", "channel")) run(CHAT_BY_CHAT);
 	run(SCHEMA);
 	if (has("last_message", "comment")) run(FROM_LAST_MESSAGE);
+	if (!has("chat", "thread")) sql.exec("ALTER TABLE chat ADD COLUMN thread TEXT");
+	for (const column of ["message_id", "reply_to", "comment"])
+		if (has("chats", column)) sql.exec(`ALTER TABLE chats DROP COLUMN ${column}`);
 
 	const row = (chat: string) => {
 		const rows = sql
-			.exec("SELECT key, channel, chat_id, reply_to, direct FROM chats WHERE key = ?", chat)
+			.exec("SELECT key, channel, chat_id, direct FROM chats WHERE key = ?", chat)
 			.toArray();
 		if (!rows.length) throw new Error(`${chat} is not a chat`);
 		return v.parse(Row, rows)[0];
@@ -164,37 +171,23 @@ export function createConversation(options: ConversationOptions): Conversation {
 			Answered,
 			sql
 				.exec(
-					"SELECT m.chat, m.message_id, (SELECT role = 'user' AND ref > m.ref FROM chat WHERE chat = m.chat ORDER BY ref DESC LIMIT 1) AS buried FROM chat AS m WHERE m.ref = ?",
+					"SELECT m.chat, m.message_id, m.thread, c.direct, EXISTS (SELECT 1 FROM posts WHERE channel = c.channel AND message_id = m.thread) AS comment, (SELECT role = 'user' AND ref > m.ref FROM chat WHERE chat = m.chat ORDER BY ref DESC LIMIT 1) AS buried FROM chat AS m JOIN chats AS c ON c.key = m.chat WHERE m.ref = ?",
 					to,
 				)
 				.toArray(),
 		);
 		return found ? found : null;
 	};
-	const room = (chat: string | null) => {
-		if (chat === null) return null;
-		const [found] = v.parse(
-			Here,
-			sql.exec("SELECT direct, comment FROM chats WHERE key = ?", chat).toArray(),
-		);
-		return found ? { direct: found.direct === 1, comment: found.comment === 1 } : null;
-	};
-	const destination = (to: number | null) => {
-		const found = to === null ? null : answered(to);
-		return { found, chat: to === null ? home() : found === null ? null : found.chat };
-	};
 	const aim = (to: number | null) => {
-		const { found, chat } = destination(to);
+		const found = to === null ? null : answered(to);
+		const chat = to === null ? home() : found === null ? null : found.chat;
 		if (chat === null)
 			throw new Error(to === null ? "No direct chat to speak in" : `No message #${to}`);
 		const at = row(chat);
 		const quote =
-			found === null || (at.direct === 1 && found.buried === 0) ? null : found.message_id;
-		return {
-			at,
-			quote,
-			address: { chatId: at.chat_id, replyTo: quote === null ? at.reply_to : quote },
-		};
+			found === null || (found.direct === 1 && found.buried === 0) ? null : found.message_id;
+		const thread = found === null ? null : found.thread;
+		return { at, quote, address: { chatId: at.chat_id, thread } };
 	};
 
 	const reacted = (message: InboundMessage & { kind: "reaction" }) => {
@@ -212,15 +205,23 @@ export function createConversation(options: ConversationOptions): Conversation {
 		return found ? found.chat : null;
 	};
 
-	const record = (chat: string, messageId: string, role: Role, text: string, at: number) => {
+	const record = (
+		chat: string,
+		messageId: string,
+		thread: string | null,
+		role: Role,
+		text: string,
+		at: number,
+	) => {
 		sql.exec("DELETE FROM chat WHERE at < ?", at - KEEP_MS);
 		const [{ ref }] = v.parse(
 			Ref,
 			sql
 				.exec(
-					"INSERT INTO chat (chat, message_id, role, text, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (chat, message_id) DO UPDATE SET text = excluded.text RETURNING ref",
+					"INSERT INTO chat (chat, message_id, thread, role, text, at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (chat, message_id) DO UPDATE SET text = excluded.text RETURNING ref",
 					chat,
 					messageId,
+					thread,
 					role,
 					text,
 					at,
@@ -263,30 +264,32 @@ export function createConversation(options: ConversationOptions): Conversation {
 						);
 			if (message.kind === "post") mark(message);
 			const comment =
-				message.kind === "post" ||
-				(message.kind === "text" &&
-					message.thread !== null &&
-					sql
-						.exec(
-							"SELECT 1 FROM posts WHERE channel = ? AND message_id = ?",
-							message.channel,
-							message.thread,
-						)
-						.toArray().length > 0);
+				message.kind !== "reaction" &&
+				sql
+					.exec(
+						"SELECT 1 FROM posts WHERE channel = ? AND message_id = ?",
+						message.channel,
+						message.address.thread,
+					)
+					.toArray().length > 0;
 			const text = said(message, { quoted: quoted ? quoted : null, seen, linked, comment });
 			if (!options.log({ id, role: "user", text, at: message.sentAt })) return null;
 			if (message.kind === "reaction")
 				return { id, chat, text, at: message.sentAt, ref: null, user: true, quiet: false };
 			const at = key(message.channel, message.address.chatId);
-			const ref = record(at, message.messageId, "user", text, message.sentAt);
+			const ref = record(
+				at,
+				message.messageId,
+				message.address.thread,
+				"user",
+				text,
+				message.sentAt,
+			);
 			sql.exec(
-				"INSERT OR REPLACE INTO chats (key, channel, chat_id, message_id, reply_to, comment, direct, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+				"INSERT OR REPLACE INTO chats (key, channel, chat_id, direct, at) VALUES (?, ?, ?, ?, ?)",
 				at,
 				message.channel,
 				message.address.chatId,
-				message.messageId,
-				message.address.replyTo,
-				comment ? 1 : 0,
 				message.direct ? 1 : 0,
 				message.sentAt,
 			);
@@ -303,26 +306,38 @@ export function createConversation(options: ConversationOptions): Conversation {
 			if (wait) {
 				await wait(thinkingMs);
 				for (let left = typingMs; left > 0; left -= TYPING_MS) {
-					await out.typing(where.chat_id);
+					await out.typing(address);
 					await wait(Math.min(left, TYPING_MS));
 				}
 			}
 			const sent = await out.send(address, text, quote);
 			const at = clock();
-			record(where.key, sent, "assistant", text, at);
+			record(where.key, sent, address.thread, "assistant", text, at);
 			options.log({ id: crypto.randomUUID(), role: "assistant", text, at });
 		},
-		here: () => room(current()),
-		where: (to) => room(destination(to).chat),
+		direct() {
+			const chat = current();
+			if (chat === null) return null;
+			const [found] = v.parse(
+				Direct,
+				sql.exec("SELECT direct FROM chats WHERE key = ?", chat).toArray(),
+			);
+			return found ? found.direct === 1 : null;
+		},
+		where(to) {
+			if (to === null) return home() === null ? null : { direct: true, comment: false };
+			const found = answered(to);
+			return found ? { direct: found.direct === 1, comment: found.comment === 1 } : null;
+		},
 		async sticker(url, to) {
-			const { at: where, address } = aim(to);
-			await channel(where.channel).sticker(address, url);
+			const { at: where, quote, address } = aim(to);
+			await channel(where.channel).sticker(address, url, quote);
 		},
 		async photo(image, text, to) {
-			const { at: where, address } = aim(to);
-			const sent = await channel(where.channel).photo(address, image);
+			const { at: where, quote, address } = aim(to);
+			const sent = await channel(where.channel).photo(address, image, quote);
 			const at = clock();
-			record(where.key, sent, "assistant", text, at);
+			record(where.key, sent, address.thread, "assistant", text, at);
 			options.log({ id: crypto.randomUUID(), role: "assistant", text, at });
 		},
 		async unsend() {

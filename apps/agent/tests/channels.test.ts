@@ -52,7 +52,8 @@ function fakeAdapter(): ChannelAdapter {
 					eventId: "1",
 					name: "help",
 					args: "",
-					address: { chatId: "42", replyTo: null },
+					address: { chatId: "42", thread: null },
+					quote: null,
 				});
 				return new Response(await request.text());
 			};

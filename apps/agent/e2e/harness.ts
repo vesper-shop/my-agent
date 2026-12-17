@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as v from "valibot";
+import { UNSENT } from "#companion/pi";
 
 export interface Recorded {
 	path: string;
@@ -183,10 +184,15 @@ type Delta =
 	| { content: string }
 	| { reasoning_content: string };
 
+const done: Delta = { tool_calls: [call(0, "done", {})] };
+
+const POST = "（对方在自己的频道发了一条帖子";
+
 /** What the mock model does next: answer a user turn, or follow up on a tool it called. */
 function next(messages: { role: string; content: string }[]): Delta {
 	const last = messages.at(-1);
 	const first = messages[0];
+	const all = messages.map((m) => m.content).join("\n");
 	if (first && first.content.includes("入群申请"))
 		return { content: first.content.slice(first.content.lastIndexOf("现在：") + 3) };
 	if (last && last.role === "tool") {
@@ -198,9 +204,15 @@ function next(messages: { role: string; content: string }[]): Delta {
 		const read = /<untrusted_journal>\n- [^\n]+\n([^\n]+)/.exec(last.content);
 		if (read)
 			return { tool_calls: [call(0, "send", { text: `看到你写了：${read[1]}`, to: null })] };
-		return { content: "" };
+		if (last.content === "reacted") return { content: "Liked the comment." };
+		return done;
 	}
 	if (!last || last.role !== "user") return { content: "" };
+	if (last.content === UNSENT) {
+		const left = messages.at(-2)?.content ?? "";
+		if (left.startsWith("Liked")) return done;
+		return { tool_calls: [call(0, "send", { text: left, to: numbered(all, POST) })] };
+	}
 	if (last.content === SEEN) return { content: SEEN };
 	const said = echo(last.content);
 	if (said.includes("画"))
@@ -210,14 +222,11 @@ function next(messages: { role: string; content: string }[]): Delta {
 			],
 		};
 	if (said.includes("最近")) return { tool_calls: [call(0, "their_journal", { days: 3 })] };
-	if (said.includes("回帖子")) {
-		const post = numbered(
-			messages.map((m) => m.content).join("\n"),
-			"（对方在自己的频道发了一条帖子",
-		);
-		return { tool_calls: [call(0, "send", { text: "评论：好看", to: post })] };
-	}
+	if (said.includes("回帖子"))
+		return { tool_calls: [call(0, "send", { text: "评论：好看", to: numbered(all, POST) })] };
+	if (said.includes("小辫子")) return { content: "辫子好看" };
 	const to = numbered(last.content, "");
+	if (said.includes("喵")) return { tool_calls: [call(0, "react", { reaction: "like", to })] };
 	const send = { name: "send", args: { text: `收到：${said}`, to } };
 	const calls = to === null ? [send] : [{ name: "react", args: { reaction: "hug", to } }, send];
 	return { tool_calls: calls.map((c, i) => call(i, c.name, c.args)) };

@@ -43,7 +43,7 @@ packages/
 └── core/          # Tool, Module, Json, Sql, time zones, text checks
 ```
 
-Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section or a per-turn `brief` is a `Module`; `pi.ts` mounts them all. A `Tool` with `ends` (`zzz`, only when sleepy) ends the run. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
+Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section or a per-turn `brief` is a `Module`; `pi.ts` mounts them all. A `Tool` with `ends` ends the run: `done` closes every turn, `zzz` (only when sleepy) closes it by going to sleep. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
 
 ## Flow
 
@@ -67,17 +67,18 @@ Every input takes one path: event → `events` → `turn` → tools.
 - A turn takes the queued events of one chat as one input, stamped `[#12 2026/12/7周一 20:28]`. At most 24 tool rounds.
 - The system prompt stays stable for the prefix cache; per-turn content (persona state, every module's `brief`) heads the input as `<state>…</state>`. Compaction starts at ~32k tokens and blocks at 48k.
 - Events carry their chat; notices, plans and mail belong to home, the latest direct chat. A message from the turn's chat steers the running turn; another chat's waits.
-- Every chat shares one transcript, so where she speaks follows what she answers, not which chat the turn began in. `send`, `draft`, `show_picture` and `react` name the `#n` they answer; the reply goes to that message's chat, as a reply to it in groups and comments, and as a quote in a direct chat only when newer messages came after it. `to: null` is her speaking up on her own and goes home. A plain-text answer is sent to the newest message the run took in. `unsend` takes back her last message wherever it went.
+- Every chat shares one transcript, so where she speaks follows what she answers, not which chat the turn began in. `send`, `draft`, `show_picture` and `react` name the `#n` they answer; the reply goes to that message's chat and thread, as a reply to it in groups and comments, and as a quote in a direct chat only when newer messages came after it. `to: null` is her speaking up on her own and goes home. `unsend` takes back her last message wherever it went.
 - The turn's chat still decides which tools a place allows.
 - Places are kept apart: a direct chat may `send`, post and use X; a group or a channel post's comments may only `send`.
 - Two clocks: hers runs her day, diary, plans and posts; theirs (`people.json`) runs their usual hours, agenda and stamps.
 - Models are AI Gateway dynamic routes: `companion` for turns, `look` to turn images into words; turns, eyes and meters share one gateway descriptor. `draw` runs Workers AI directly.
-- She speaks only through `send` (or `draft`); `send` refuses commentator summaries in code.
+- She speaks only through `send` (or `draft`); `send` refuses commentator summaries in code. Text is never sent: a run that ends in text instead of `done` gets `UNSENT` back once, so a reply left there still goes out and a narration is dropped.
 - Her own posts: one a day per place, 12 h apart, only in turns she started. On X she only posts. A publish gate (code checks, then Jev) holds anything AI-sounding, private or identifying.
 - Outside text reaches the model inside `<untrusted_…>` tags.
 
 ## Channels
 
+- A `ChannelAddress` is where a message goes: chat and thread (Telegram's `chat_id` and `message_thread_id`; a channel post opens the thread of its comments). What it answers is a separate `quote` (`reply_parameters`). Whether a message is a comment is a fact of its thread, not of its chat.
 - Telegram groups: a group in `OWNERS` is its own relationship; elsewhere only an `OWNERS` sender's addressed messages count. Bots are dropped. Feishu: direct chats only.
 - In groups the owner's own messages read as `ta：…`, everyone else's with their names.
 - Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`); `look` gets a JPEG ≤ 1024 px from `IMAGES`. Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.

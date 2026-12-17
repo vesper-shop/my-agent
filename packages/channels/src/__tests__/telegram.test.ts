@@ -56,7 +56,6 @@ const inbound = { channel: "telegram", eventId: "10", messageId: "7", sentAt: 17
 const plain = {
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from: null,
 	addressed: true,
@@ -65,7 +64,6 @@ const plain = {
 const said = (from: string) => ({
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from,
 	addressed: true,
@@ -80,7 +78,7 @@ describe("telegram", () => {
 				...inbound,
 				kind: "text",
 				senderId: "42",
-				address: { chatId: "42", replyTo: null },
+				address: { chatId: "42", thread: null },
 				text: "在吗",
 				...plain,
 			},
@@ -154,7 +152,7 @@ describe("telegram", () => {
 				...inbound,
 				kind: "post",
 				senderId: "-200",
-				address: { chatId: "-100", replyTo: "7" },
+				address: { chatId: "-100", thread: "7" },
 				text: "新帖子",
 				...plain,
 				direct: false,
@@ -178,10 +176,9 @@ describe("telegram", () => {
 				...inbound,
 				kind: "text",
 				senderId: "42",
-				address: { chatId: "-100", replyTo: "7" },
+				address: { chatId: "-100", thread: "5" },
 				text: "在吗",
 				...said("u"),
-				thread: "5",
 			},
 		]);
 	});
@@ -215,7 +212,7 @@ describe("telegram", () => {
 		];
 		for (const update of addressed)
 			expect(await receive(update)).toMatchObject([
-				{ kind: "text", address: { chatId: "-100", replyTo: "7" }, addressed: true },
+				{ kind: "text", address: { chatId: "-100" }, addressed: true },
 			]);
 		const other = message({
 			chat: group,
@@ -315,19 +312,20 @@ describe("telegram", () => {
 	});
 
 	it("reply in thread", async () => {
-		expect(await telegram().channel.send({ chatId: "-100", replyTo: "7" }, "看到了", null)).toBe(
+		expect(await telegram().channel.send({ chatId: "-100", thread: "5" }, "看到了", "7")).toBe(
 			"99",
 		);
 		expect(api.bodies("/bott/sendMessage").at(-1)).toEqual({
 			chat_id: "-100",
 			text: "看到了",
+			message_thread_id: 5,
 			reply_parameters: { message_id: 7, allow_sending_without_reply: true },
 		});
 	});
 
 	it("photo", async () => {
 		expect(
-			await telegram().channel.photo({ chatId: "42", replyTo: "7" }, new Blob(["jpeg-bytes"])),
+			await telegram().channel.photo({ chatId: "42", thread: null }, new Blob(["jpeg-bytes"]), "7"),
 		).toBe("99");
 		const call = api.calls.findLast((c) => c.path === "/bott/sendPhoto");
 		expect(call?.body).toContain("filename=drawing.jpg");
@@ -346,7 +344,7 @@ describe("telegram", () => {
 	});
 
 	it("send quote", async () => {
-		await telegram().channel.send({ chatId: "42", replyTo: null }, "早", "5");
+		await telegram().channel.send({ chatId: "42", thread: null }, "早", "5");
 		expect(api.bodies("/bott/sendMessage").at(-1)).toMatchObject({
 			reply_parameters: { message_id: 5 },
 		});
@@ -397,7 +395,8 @@ describe("telegram commands", () => {
 				channel: "telegram",
 				senderId: "42",
 				eventId: "10",
-				address: { chatId: "42", replyTo: null },
+				address: { chatId: "42", thread: null },
+				quote: null,
 				name: "status",
 				args: "",
 			},
@@ -414,7 +413,8 @@ describe("telegram commands", () => {
 		expect(received).toMatchObject({
 			kind: "command",
 			name: "help",
-			address: { chatId: "-100", replyTo: "7" },
+			address: { chatId: "-100", thread: null },
+			quote: "7",
 		});
 	});
 

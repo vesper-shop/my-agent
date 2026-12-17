@@ -180,10 +180,9 @@ export async function readFeishu(
 			senderId: sender.sender_id.open_id,
 			eventId: header.event_id,
 			messageId: message.message_id,
-			address: { chatId: message.chat_id, replyTo: null },
+			address: { chatId: message.chat_id, thread: null },
 			...said,
 			quoted: message.parent_id ? message.parent_id : null,
-			thread: null,
 			origin: null,
 			from: null,
 			addressed: true,
@@ -307,8 +306,11 @@ export function createFeishu(config: FeishuConfig): ChannelAdapter {
 			return v.parse(Sent, sent).data.message_id;
 		},
 		async publish(chatId, text, picture) {
-			if (picture !== null) await image({ chatId, replyTo: null }, picture, "drawing.jpg");
-			return { id: await channel.send({ chatId, replyTo: null }, text, null), refused: null };
+			if (picture !== null) await image({ chatId, thread: null }, picture, "drawing.jpg");
+			return {
+				id: await channel.send({ chatId, thread: null }, text, null),
+				refused: null,
+			};
 		},
 		async sticker(to, url) {
 			await image(to, await ofetch(url, { responseType: "blob" }), "sticker.webp");

@@ -7,7 +7,7 @@
 ```ts
 const persona = createPersona({ character, store, say, clock, random, decide });
 
-persona.tools; // send / draft / appraise / notice / reflect / about_me / zzz
+persona.tools; // send / draft / appraise / notice / reflect / about_me / zzz / done
 await persona.observe({ kind: "user", text, recent }); // 每条用户消息；{ kind: "wake" } 开一轮：她开口，或ta的话进了这一轮
 persona.recall(said); // 这一轮ta说的话，用来带出相关的资料条目
 await persona.turn(); // { stable, dynamic, policy }，只读

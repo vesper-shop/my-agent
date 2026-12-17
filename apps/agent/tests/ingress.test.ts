@@ -29,11 +29,10 @@ const message = (senderId: string, chatId = senderId, addressed = true): Inbound
 	senderId,
 	eventId: "1",
 	messageId: "1",
-	address: { chatId, replyTo: null },
+	address: { chatId, thread: null },
 	text: "hi",
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from: null,
 	addressed,
@@ -94,7 +93,8 @@ describe("deliver", () => {
 		channel: "telegram",
 		senderId,
 		eventId: "1",
-		address: { chatId: senderId, replyTo: null },
+		address: { chatId: senderId, thread: null },
+		quote: null,
 		name,
 		args,
 	});
@@ -102,7 +102,7 @@ describe("deliver", () => {
 	it("answers commands without waking the companion", async () => {
 		await deliver(command("status"), ORIGIN);
 		expect(get).toHaveBeenCalledWith("me");
-		expect(send).toHaveBeenLastCalledWith({ chatId: "42", replyTo: null }, "模型：m", null);
+		expect(send).toHaveBeenLastCalledWith({ chatId: "42", thread: null }, "模型：m", null);
 		await deliver(command("help"), ORIGIN);
 		expect(send.mock.lastCall?.[1]).toContain("/status");
 		expect(receive).not.toHaveBeenCalled();

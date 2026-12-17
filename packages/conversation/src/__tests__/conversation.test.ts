@@ -50,11 +50,10 @@ const text = (fields: Partial<InboundText>): InboundText => ({
 	eventId: "1",
 	messageId: "1",
 	sentAt: 0,
-	address: { chatId: "42", replyTo: null },
+	address: { chatId: "42", thread: null },
 	text: "在吗",
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from: null,
 	addressed: true,
@@ -66,7 +65,7 @@ const inGroup = (eventId: string, messageId: string, fields: Partial<InboundText
 	text({
 		eventId,
 		messageId,
-		address: { chatId: "-100", replyTo: messageId },
+		address: { chatId: "-100", thread: null },
 		direct: false,
 		...fields,
 	});
@@ -91,9 +90,35 @@ describe("conversation", () => {
 		await conversation.say({ text: "私聊", ...say, to: dm.ref });
 		await conversation.say({ text: "主动", ...say });
 		expect(calls).toEqual([
-			["send", { chatId: "-100", replyTo: "7" }, "群里", "7"],
-			["send", { chatId: "42", replyTo: null }, "私聊", null],
-			["send", { chatId: "42", replyTo: null }, "主动", null],
+			["send", { chatId: "-100", thread: null }, "群里", "7"],
+			["send", { chatId: "42", thread: null }, "私聊", null],
+			["send", { chatId: "42", thread: null }, "主动", null],
+		]);
+	});
+
+	it("comment thread", async () => {
+		const { conversation, calls } = setup();
+		const thread = { address: { chatId: "-100", thread: "900" } };
+		const post = conversation.receive(inGroup("1", "900", { kind: "post", ...thread }), null, []);
+		const comment = conversation.receive(inGroup("2", "901", thread), null, []);
+		const chat = conversation.receive(inGroup("3", "902", {}), null, []);
+		if (
+			!post ||
+			!comment ||
+			!chat ||
+			post.ref === null ||
+			comment.ref === null ||
+			chat.ref === null
+		)
+			throw new Error("not logged");
+		expect(conversation.where(post.ref)).toEqual({ direct: false, comment: true });
+		expect(conversation.where(comment.ref)).toEqual({ direct: false, comment: true });
+		expect(conversation.where(chat.ref)).toEqual({ direct: false, comment: false });
+		await conversation.say({ text: "评论", ...say, to: comment.ref });
+		await conversation.say({ text: "聊天", ...say, to: chat.ref });
+		expect(calls).toEqual([
+			["send", { chatId: "-100", thread: "900" }, "评论", "901"],
+			["send", { chatId: "-100", thread: null }, "聊天", "902"],
 		]);
 	});
 
@@ -115,7 +140,7 @@ describe("conversation", () => {
 		expect(conversation.home()).toBeNull();
 		conversation.receive(text({ eventId: "2", sentAt: 1 }), null, []);
 		conversation.receive(
-			text({ eventId: "3", address: { chatId: "43", replyTo: null }, sentAt: 2 }),
+			text({ eventId: "3", address: { chatId: "43", thread: null }, sentAt: 2 }),
 			null,
 			[],
 		);
@@ -139,9 +164,9 @@ describe("conversation", () => {
 		await conversation.say({ text: "y", ...say, to: mine.ref });
 		await conversation.say({ text: "z", ...say, to: quoted.ref });
 		expect(calls).toEqual([
-			["send", { chatId: "42", replyTo: "5" }, "x", "5"],
-			["send", { chatId: "42", replyTo: null }, "y", null],
-			["send", { chatId: "42", replyTo: null }, "z", null],
+			["send", { chatId: "42", thread: null }, "x", "5"],
+			["send", { chatId: "42", thread: null }, "y", null],
+			["send", { chatId: "42", thread: null }, "z", null],
 		]);
 	});
 
@@ -161,7 +186,7 @@ describe("conversation", () => {
 		const { conversation, calls } = setup();
 		conversation.receive(text({}), null, []);
 		await conversation.photo(new Blob(["jpeg"]), "（画了一张简笔画：猫）", null);
-		expect(calls).toEqual([["photo", { chatId: "42", replyTo: null }, "jpeg"]]);
+		expect(calls).toEqual([["photo", { chatId: "42", thread: null }, "jpeg"]]);
 		expect(await conversation.unsend()).toBe("unsent");
 		expect(calls.at(-1)).toEqual(["unsend", "42", "p1"]);
 	});
@@ -172,7 +197,7 @@ describe("conversation", () => {
 		const group = conversation.receive(inGroup("2", "7", {}), null, []);
 		if (!group) throw new Error("not logged");
 		await conversation.sticker("s.webp", group.ref);
-		expect(calls).toEqual([["sticker", { chatId: "-100", replyTo: "7" }, "s.webp"]]);
+		expect(calls).toEqual([["sticker", { chatId: "-100", thread: null }, "s.webp"]]);
 	});
 
 	it("react", async () => {
@@ -216,17 +241,17 @@ describe("conversation", () => {
 		).toMatchObject({ chat: null });
 	});
 
-	it("here", () => {
+	it("direct", () => {
 		const { conversation, sql } = setup();
 		conversation.receive(text({}), null, []);
-		conversation.receive(inGroup("2", "7", { kind: "post", origin: null }), null, []);
-		expect(conversation.here()).toBeNull();
+		conversation.receive(inGroup("2", "7", {}), null, []);
+		expect(conversation.direct()).toBeNull();
 		conversation.begin(GROUP);
-		expect(conversation.here()).toEqual({ direct: false, comment: true });
+		expect(conversation.direct()).toBe(false);
 		conversation.begin(DM);
-		expect(conversation.here()).toEqual({ direct: true, comment: false });
+		expect(conversation.direct()).toBe(true);
 		conversation.begin("x");
-		expect(conversation.here()).toBeNull();
+		expect(conversation.direct()).toBeNull();
 		expect(sql.exec("SELECT count(*) AS n FROM chats").toArray()).toEqual([{ n: 2 }]);
 		expect(conversation.where(null)).toEqual({ direct: true, comment: false });
 	});
@@ -244,7 +269,7 @@ describe("conversation", () => {
 		expect(conversation.current()).toBe(DM);
 		expect(conversation.home()).toBe(DM);
 		await conversation.say({ text: "接着说", ...say });
-		expect(calls).toEqual([["send", { chatId: "42", replyTo: null }, "接着说", null]]);
+		expect(calls).toEqual([["send", { chatId: "42", thread: null }, "接着说", null]]);
 		expect(
 			sql.exec("SELECT name FROM sqlite_master WHERE name = 'last_message'").toArray(),
 		).toEqual([]);
@@ -253,5 +278,23 @@ describe("conversation", () => {
 		]);
 		const next = conversation.receive(text({ eventId: "2", messageId: "6" }), null, []);
 		expect(next?.ref).toBe(5);
+	});
+
+	it("threads", async () => {
+		const sql = nodeSql();
+		for (const statement of [
+			"CREATE TABLE chat (ref INTEGER PRIMARY KEY, chat TEXT NOT NULL, message_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('user', 'assistant')), text TEXT NOT NULL, at INTEGER NOT NULL, UNIQUE (chat, message_id))",
+			"INSERT INTO chat (ref, chat, message_id, role, text, at) VALUES (1, 'telegram:-100', '7', 'user', '旧的', 0)",
+			"CREATE TABLE chats (key TEXT PRIMARY KEY, channel TEXT NOT NULL CHECK (channel IN ('telegram', 'feishu')), chat_id TEXT NOT NULL, message_id TEXT NOT NULL, reply_to TEXT, comment INTEGER NOT NULL CHECK (comment IN (0, 1)), direct INTEGER NOT NULL CHECK (direct IN (0, 1)), at INTEGER NOT NULL)",
+			"INSERT INTO chats VALUES ('telegram:-100', 'telegram', '-100', '7', '7', 1, 0, 0)",
+		])
+			sql.exec(statement);
+		const { conversation, calls } = setup(sql);
+		expect(sql.exec("SELECT * FROM chats").toArray()).toEqual([
+			{ key: GROUP, channel: "telegram", chat_id: "-100", direct: 0, at: 0 },
+		]);
+		expect(conversation.where(1)).toEqual({ direct: false, comment: false });
+		await conversation.say({ text: "旧的也能回", ...say, to: 1 });
+		expect(calls).toEqual([["send", { chatId: "-100", thread: null }, "旧的也能回", "7"]]);
 	});
 });

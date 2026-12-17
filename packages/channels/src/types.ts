@@ -28,7 +28,7 @@ export const REACTIONS: Reaction[] = [
 	"party",
 ];
 
-const ChannelAddress = v.object({ chatId: v.string(), replyTo: v.nullable(v.string()) });
+const ChannelAddress = v.object({ chatId: v.string(), thread: v.nullable(v.string()) });
 export type ChannelAddress = v.InferOutput<typeof ChannelAddress>;
 
 const Attachment = v.variant("kind", [
@@ -72,7 +72,6 @@ const InboundText = v.object({
 	text: v.string(),
 	attachment: v.nullable(Attachment),
 	quoted: v.nullable(v.string()),
-	thread: v.nullable(v.string()),
 	origin: v.nullable(v.string()),
 	from: v.nullable(v.string()),
 	addressed: v.boolean(),
@@ -107,6 +106,7 @@ export interface InboundCommand {
 	senderId: string;
 	eventId: string;
 	address: ChannelAddress;
+	quote: string | null;
 	name: Command;
 	args: string;
 }
@@ -128,9 +128,9 @@ export type Published = { id: string; refused: null } | { id: null; refused: str
 export interface Channel {
 	send(to: ChannelAddress, text: string, quote: string | null): Promise<string>;
 	publish(chatId: string, text: string, image: Blob | null): Promise<Published>;
-	sticker(to: ChannelAddress, url: string): Promise<void>;
-	photo(to: ChannelAddress, image: Blob): Promise<string>;
-	typing(chatId: string): Promise<void>;
+	sticker(to: ChannelAddress, url: string, quote: string | null): Promise<void>;
+	photo(to: ChannelAddress, image: Blob, quote: string | null): Promise<string>;
+	typing(to: ChannelAddress): Promise<void>;
 	react(chatId: string, messageId: string, reaction: Reaction): Promise<void>;
 	unsend(chatId: string, messageId: string): Promise<void>;
 	image(ref: string): Promise<Blob>;

@@ -7,11 +7,10 @@ const text = (fields: Partial<InboundText>): InboundText => ({
 	...base,
 	channel: "telegram",
 	kind: "text",
-	address: { chatId: "42", replyTo: null },
+	address: { chatId: "42", thread: null },
 	text: "在吗",
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from: null,
 	addressed: true,
@@ -98,7 +97,7 @@ describe("said", () => {
 
 	it("who speaks in a group", () => {
 		const context = { quoted: null, seen: null, linked: [], comment: true };
-		const group = { direct: false, address: { chatId: "-100", replyTo: "1" } };
+		const group = { direct: false, address: { chatId: "-100", thread: null } };
 		expect(said(text({ ...group, from: "aiden" }), context)).toMatch(/^aiden：/);
 		expect(said(text({ ...group, from: null }), context)).toMatch(/^ta：/);
 		expect(said(text({ from: null }), context)).not.toMatch(/^ta：/);

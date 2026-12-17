@@ -62,6 +62,13 @@ const folded = (text: string, entities: MessageEntity[]) =>
 
 const isCommand = (name: string): name is Command => Object.hasOwn(COMMANDS, name);
 
+const thread = (message: Message) =>
+	message.message_thread_id !== undefined
+		? String(message.message_thread_id)
+		: message.is_automatic_forward === true
+			? String(message.message_id)
+			: null;
+
 export interface TelegramConfig {
 	token: string;
 	webhookSecret: string;
@@ -73,16 +80,16 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 	const client = { apiRoot: config.apiRoot };
 	const api = new Api(config.token, client);
 
-	const reply = (to: ChannelAddress, quote: string | null) => {
-		const id = quote === null ? to.replyTo : quote;
-		return id === null
+	const place = (to: ChannelAddress, quote: string | null) => ({
+		...(to.thread === null ? {} : { message_thread_id: Number(to.thread) }),
+		...(quote === null
 			? {}
-			: { reply_parameters: { message_id: Number(id), allow_sending_without_reply: true } };
-	};
+			: { reply_parameters: { message_id: Number(quote), allow_sending_without_reply: true } }),
+	});
 
 	const channel: Channel = {
 		async send(to, text, quote) {
-			const sent = await api.sendMessage(to.chatId, text, reply(to, quote));
+			const sent = await api.sendMessage(to.chatId, text, place(to, quote));
 			return String(sent.message_id);
 		},
 		async publish(chatId, text, image) {
@@ -99,15 +106,15 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				},
 			);
 		},
-		async sticker(to, url) {
-			await api.sendSticker(to.chatId, url, reply(to, null));
+		async sticker(to, url, quote) {
+			await api.sendSticker(to.chatId, url, place(to, quote));
 		},
-		async photo(to, image) {
-			const sent = await api.sendPhoto(to.chatId, await picture(image), reply(to, null));
+		async photo(to, image, quote) {
+			const sent = await api.sendPhoto(to.chatId, await picture(image), place(to, quote));
 			return String(sent.message_id);
 		},
-		async typing(chatId) {
-			await api.sendChatAction(chatId, "typing");
+		async typing(to) {
+			await api.sendChatAction(to.chatId, "typing", place(to, null));
 		},
 		async react(chatId, messageId, reaction) {
 			await api.setMessageReaction(chatId, Number(messageId), [
@@ -158,9 +165,7 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 	function inbound(
 		updateId: number,
 		message: Message,
-		fields: Pick<InboundText, "kind" | "senderId" | "from" | "addressed" | "direct"> & {
-			replyTo: string | null;
-		},
+		fields: Pick<InboundText, "kind" | "senderId" | "from" | "addressed" | "direct">,
 	): InboundText | null {
 		const text = message.text
 			? folded(message.text, message.entities ? message.entities : [])
@@ -172,20 +177,15 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 		const parent = message.reply_to_message;
 		const quoted =
 			parent && parent.message_id !== message.message_thread_id ? String(parent.message_id) : null;
-		const { replyTo, ...rest } = fields;
 		return {
-			...rest,
+			...fields,
 			channel: "telegram",
 			eventId: String(updateId),
 			messageId: String(message.message_id),
-			address: { chatId: String(message.chat.id), replyTo },
+			address: { chatId: String(message.chat.id), thread: thread(message) },
 			text,
 			attachment: attached,
 			quoted,
-			thread:
-				message.is_topic_message !== true && message.message_thread_id !== undefined
-					? String(message.message_thread_id)
-					: null,
 			origin:
 				message.is_automatic_forward === true && message.forward_origin
 					? message.forward_origin.type === "channel"
@@ -227,10 +227,8 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				channel: "telegram",
 				senderId: String(ctx.from.id),
 				eventId: String(ctx.update.update_id),
-				address: {
-					chatId: String(ctx.chat.id),
-					replyTo: direct ? null : String(ctx.message.message_id),
-				},
+				address: { chatId: String(ctx.chat.id), thread: thread(ctx.message) },
+				quote: direct ? null : String(ctx.message.message_id),
 				...typed,
 			});
 		});
@@ -241,7 +239,6 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				from: null,
 				addressed: true,
 				direct: true,
-				replyTo: null,
 			});
 			if (said) return onMessage(said);
 		});
@@ -266,7 +263,6 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				from: post ? null : chat && chat.title ? chat.title : ctx.from.first_name,
 				addressed,
 				direct: false,
-				replyTo: String(message.message_id),
 			});
 			if (said) return onMessage(said);
 		});

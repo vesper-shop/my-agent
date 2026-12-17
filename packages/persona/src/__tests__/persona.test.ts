@@ -48,7 +48,9 @@ describe("createPersona", () => {
 			"reflect",
 			"about_me",
 			"zzz",
+			"done",
 		]);
+		expect(persona.tools.filter((t) => t.ends).map((t) => t.name)).toEqual(["zzz", "done"]);
 		expect(persona.tools[2]?.parameters).toMatchObject({
 			type: "object",
 			properties: { cause: { type: "string" } },

@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
+import { UNSENT } from "#companion/pi";
 import {
 	Completion,
 	feishuRequest,
@@ -403,6 +404,50 @@ describe("telegram webhook", () => {
 		expect(replies()).toHaveLength(1);
 	});
 
+	it("reacts without a word", async () => {
+		const before = sent("/sendMessage").length;
+		const commented = await telegram({
+			update_id: run + 80,
+			message: {
+				message_id: run + 80,
+				message_thread_id: 900,
+				date: now(),
+				text: "喵喵",
+				from: user(42),
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+			},
+		});
+		expect(commented.status).toBe(200);
+		await waitFor(() => bodies("/setMessageReaction").some((b) => b.message_id === run + 80));
+		await waitFor(() => sent("/chat/completions").some((c) => c.body.includes(UNSENT)));
+		await new Promise((r) => setTimeout(r, 1_000));
+		expect(bodies("/sendMessage").slice(before)).toEqual([]);
+	});
+
+	it("a comment left in text still goes under the post", async () => {
+		const posted = await telegram({
+			update_id: run + 85,
+			message: {
+				message_id: 985,
+				date: now(),
+				text: "小辫子（？",
+				is_automatic_forward: true,
+				sender_chat: { id: CHANNEL, type: "channel", title: "c" },
+				from: { id: 777000, is_bot: false, first_name: "Telegram" },
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+			},
+		});
+		expect(posted.status).toBe(200);
+		await waitFor(() => bodies("/sendMessage").some((b) => b.text === "辫子好看"));
+		expect(bodies("/sendMessage").filter((b) => b.text === "辫子好看")).toEqual([
+			expect.objectContaining({
+				chat_id: String(GROUP),
+				reply_parameters: expect.objectContaining({ message_id: 985 }),
+			}),
+		]);
+		expect(sent("/chat/completions").some((c) => c.body.includes(UNSENT))).toBe(true);
+	});
+
 	it("tells them apart in the comments", async () => {
 		const before = sent("/sendMessage").length;
 		const comment = (updateId: number, from: object, text: string) =>
@@ -430,7 +475,7 @@ describe("telegram webhook", () => {
 		expect(all).toMatch(/ta：[^"]*\\n别理他/);
 		await waitFor(() => bodies("/sendMessage").slice(before).length > 0);
 		for (const reply of bodies("/sendMessage").slice(before))
-			expect(reply.chat_id).toBe(String(GROUP));
+			expect(reply).toMatchObject({ chat_id: String(GROUP), message_thread_id: 900 });
 	});
 
 	it("two chats", async () => {

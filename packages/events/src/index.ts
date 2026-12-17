@@ -19,25 +19,21 @@ export interface Events {
 	queued(
 		home: string | null,
 	): { chat: string | null; ids: string[]; input: string; said: string } | null;
-	replying(): boolean;
 	answering(): boolean;
-	answer(): number | null;
 	done(ids: string[], fresh: boolean): void;
 	settle(): void;
 }
 
 const SCHEMA = [
 	"CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, ref INTEGER, text TEXT NOT NULL, at INTEGER NOT NULL, user INTEGER NOT NULL CHECK (user IN (0, 1)), quiet INTEGER NOT NULL CHECK (quiet IN (0, 1)))",
-	"CREATE TABLE IF NOT EXISTS replying (id INTEGER PRIMARY KEY CHECK (id = 0), them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1)), ref INTEGER)",
+	"CREATE TABLE IF NOT EXISTS replying (id INTEGER PRIMARY KEY CHECK (id = 0), them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1)))",
 ];
 const QUIET =
 	"ALTER TABLE events ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1))";
 const CHAT = "ALTER TABLE events ADD COLUMN chat TEXT";
 const THEM =
 	"ALTER TABLE replying ADD COLUMN them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1))";
-const REF = "ALTER TABLE replying ADD COLUMN ref INTEGER";
-const Turn = v.array(v.object({ user: v.number(), ref: v.nullable(v.number()) }));
-const Answer = v.array(v.object({ ref: v.nullable(v.number()) }));
+const Turn = v.array(v.object({ user: v.number() }));
 
 const Chats = v.array(v.object({ chat: v.nullable(v.string()) }));
 const Rows = v.array(
@@ -87,8 +83,6 @@ export function createEvents({ sql, timezone, theirs }: EventsOptions): Events {
 		sql.exec(CHAT);
 	if (!sql.exec("SELECT 1 FROM pragma_table_info('replying') WHERE name = 'them'").toArray().length)
 		sql.exec(THEM);
-	if (!sql.exec("SELECT 1 FROM pragma_table_info('replying') WHERE name = 'ref'").toArray().length)
-		sql.exec(REF);
 	return {
 		push({ id, chat, text, at, ref, user, quiet }) {
 			sql.exec(
@@ -130,24 +124,18 @@ export function createEvents({ sql, timezone, theirs }: EventsOptions): Events {
 					.join("\n"),
 			};
 		},
-		replying: () => sql.exec("SELECT 1 FROM replying").toArray().length > 0,
 		answering: () => sql.exec("SELECT 1 FROM replying WHERE them = 1").toArray().length > 0,
-		answer() {
-			const [open] = v.parse(Answer, sql.exec("SELECT ref FROM replying").toArray());
-			return open ? open.ref : null;
-		},
 		done(ids, fresh) {
 			if (fresh) sql.exec("DELETE FROM replying");
 			for (const id of ids) {
 				const [event] = v.parse(
 					Turn,
-					sql.exec("SELECT user, ref FROM events WHERE id = ? AND quiet = 0", id).toArray(),
+					sql.exec("SELECT user FROM events WHERE id = ? AND quiet = 0", id).toArray(),
 				);
 				if (event)
 					sql.exec(
-						"INSERT INTO replying (id, them, ref) VALUES (0, ?, ?) ON CONFLICT (id) DO UPDATE SET them = max(them, excluded.them), ref = coalesce(excluded.ref, ref)",
+						"INSERT INTO replying (id, them) VALUES (0, ?) ON CONFLICT (id) DO UPDATE SET them = max(them, excluded.them)",
 						event.user,
-						event.ref,
 					);
 				sql.exec("DELETE FROM events WHERE id = ?", id);
 			}

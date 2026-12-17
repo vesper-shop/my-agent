@@ -34,7 +34,7 @@ const ANSWERS: {
 
 async function answer(principal: string, command: InboundCommand, origin: string) {
 	const text = await ANSWERS[command.name](Companion.get(principal), command, origin);
-	await channel(command.channel).send(command.address, text, null);
+	await channel(command.channel).send(command.address, text, command.quote);
 }
 
 export async function deliver(

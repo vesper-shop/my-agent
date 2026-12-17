@@ -284,11 +284,20 @@ export function createPersona(options: PersonaOptions): Persona {
 							throw new Error("not now: the user may be in danger; stay with them");
 						if (!resting(engine.view(e, s).alertness))
 							throw new Error(
-								"you are not sleepy. zzz is for sleep, not for ending a turn: when you are done, just stop",
+								"you are not sleepy. zzz is for sleep, not for ending a turn: call done for that",
 							);
 						const { snapshot, until } = engine.sleepFor(s, hours);
 						return [snapshot, `asleep until ${new Date(until).toISOString()}`];
 					}),
+			),
+			ends: true,
+		},
+		{
+			...tool(
+				"done",
+				"End this turn, on its own once all you meant to say and do is done, or right away to stay silent.",
+				v.object({}),
+				async () => "turn ended",
 			),
 			ends: true,
 		},

@@ -84,11 +84,10 @@ const dm = (eventId: string, messageId: string): InboundText => ({
 	kind: "text",
 	eventId,
 	messageId,
-	address: { chatId: "42", replyTo: null },
+	address: { chatId: "42", thread: null },
 	text: "在吗",
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from: null,
 	addressed: true,
@@ -96,7 +95,7 @@ const dm = (eventId: string, messageId: string): InboundText => ({
 });
 const group = (eventId: string, messageId: string): InboundText => ({
 	...dm(eventId, messageId),
-	address: { chatId: "-100", replyTo: messageId },
+	address: { chatId: "-100", thread: null },
 	direct: false,
 });
 
