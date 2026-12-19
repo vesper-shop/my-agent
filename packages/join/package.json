@@ -8,6 +8,7 @@
 	},
 	"dependencies": {
 		"@my-agent/core": "workspace:*",
+		"@my-agent/decide": "workspace:*",
 		"@my-agent/events": "workspace:*",
 		"valibot": "1.6.0"
 	}

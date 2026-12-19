@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
-import { createFeishu, decryptFeishu, feishuSignature, readFeishu } from "../feishu";
-import { serveApi, type Api } from "./api";
+import { createFeishu, decryptFeishu, feishuSignature, readFeishu } from "..";
+import { serveApi, type Api } from "@my-agent/core/testing";
 
 const event = {
 	schema: "2.0",
@@ -60,11 +60,12 @@ describe("feishu", () => {
 				senderId: "ou_1",
 				eventId: "ev1",
 				messageId: "om_1",
-				address: { chatId: "oc_1", replyTo: null },
+				chatId: "oc_1",
+				topic: null,
+				thread: null,
 				text: "在吗",
 				attachment: null,
 				quoted: null,
-				thread: null,
 				origin: null,
 				from: null,
 				addressed: true,
@@ -199,8 +200,10 @@ describe("feishu channel", () => {
 
 	it("token cache", async () => {
 		const { channel } = feishu();
-		expect(await channel.send({ chatId: "oc_1", replyTo: null }, "早", null)).toBe("om_sent");
-		await channel.send({ chatId: "oc_1", replyTo: null }, "晚安", null);
+		expect(await channel.send({ chatId: "oc_1", topic: null, post: null }, "早", null)).toBe(
+			"om_sent",
+		);
+		await channel.send({ chatId: "oc_1", topic: null, post: null }, "晚安", null);
 		expect(api.bodies("/tenant_access_token/internal")).toEqual([
 			{ app_id: "cli", app_secret: "s" },
 		]);
@@ -212,7 +215,7 @@ describe("feishu channel", () => {
 	});
 
 	it("send quote", async () => {
-		await feishu().channel.send({ chatId: "oc_1", replyTo: null }, "早", "om_5");
+		await feishu().channel.send({ chatId: "oc_1", topic: null, post: null }, "早", "om_5");
 		expect(api.bodies("/im/v1/messages/om_5/reply")).toEqual([
 			{ msg_type: "text", content: JSON.stringify({ text: "早" }) },
 		]);
@@ -247,7 +250,11 @@ describe("feishu channel", () => {
 	});
 
 	it("sticker", async () => {
-		await feishu().channel.sticker({ chatId: "oc_1", replyTo: null }, `${api.url}/sticker.webp`);
+		await feishu().channel.sticker(
+			{ chatId: "oc_1", topic: null, post: null },
+			`${api.url}/sticker.webp`,
+			null,
+		);
 		expect(api.calls.some((c) => c.path === "/sticker.webp")).toBe(true);
 		expect(api.bodies("/im/v1/messages").at(-1)).toEqual({
 			receive_id: "oc_1",
@@ -258,7 +265,11 @@ describe("feishu channel", () => {
 
 	it("photo", async () => {
 		expect(
-			await feishu().channel.photo({ chatId: "oc_1", replyTo: null }, new Blob(["jpeg"])),
+			await feishu().channel.photo(
+				{ chatId: "oc_1", topic: null, post: null },
+				new Blob(["jpeg"]),
+				null,
+			),
 		).toBe("om_sent");
 		const upload = api.calls.findLast((c) => c.path.endsWith("/im/v1/images"));
 		expect(upload?.body).toContain('filename="drawing.jpg"');
@@ -267,17 +278,6 @@ describe("feishu channel", () => {
 			msg_type: "image",
 			content: JSON.stringify({ image_key: "img_1" }),
 		});
-	});
-
-	it("publishes the picture, then the text", async () => {
-		expect(await feishu().channel.publish("oc_1", "今天的面", new Blob(["jpeg"]))).toEqual({
-			id: "om_sent",
-			refused: null,
-		});
-		expect(api.bodies("/im/v1/messages").slice(-2)).toEqual([
-			{ receive_id: "oc_1", msg_type: "image", content: JSON.stringify({ image_key: "img_1" }) },
-			{ receive_id: "oc_1", msg_type: "text", content: JSON.stringify({ text: "今天的面" }) },
-		]);
 	});
 
 	it("webhook", async () => {

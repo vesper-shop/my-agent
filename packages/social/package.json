@@ -10,6 +10,7 @@
 		"@my-agent/channels": "workspace:*",
 		"@my-agent/core": "workspace:*",
 		"@my-agent/decide": "workspace:*",
+		"@my-agent/x": "workspace:*",
 		"valibot": "1.6.0"
 	}
 }

@@ -9,7 +9,7 @@ import type {
 	OnMessage,
 	Reaction,
 	Unreadable,
-} from "./types";
+} from "@my-agent/channels";
 
 const json = <S extends v.GenericSchema>(schema: S) => v.pipe(v.string(), v.parseJson(), schema);
 
@@ -180,10 +180,11 @@ export async function readFeishu(
 			senderId: sender.sender_id.open_id,
 			eventId: header.event_id,
 			messageId: message.message_id,
-			address: { chatId: message.chat_id, replyTo: null },
+			chatId: message.chat_id,
+			topic: null,
+			thread: null,
 			...said,
 			quoted: message.parent_id ? message.parent_id : null,
-			thread: null,
 			origin: null,
 			from: null,
 			addressed: true,
@@ -306,10 +307,6 @@ export function createFeishu(config: FeishuConfig): ChannelAdapter {
 					: await api(`/im/v1/messages/${quote}/reply`, { body: { msg_type: "text", content } });
 			return v.parse(Sent, sent).data.message_id;
 		},
-		async publish(chatId, text, picture) {
-			if (picture !== null) await image({ chatId, replyTo: null }, picture, "drawing.jpg");
-			return { id: await channel.send({ chatId, replyTo: null }, text, null), refused: null };
-		},
 		async sticker(to, url) {
 			await image(to, await ofetch(url, { responseType: "blob" }), "sticker.webp");
 		},
@@ -330,9 +327,6 @@ export function createFeishu(config: FeishuConfig): ChannelAdapter {
 				query: { type: "image" },
 				responseType: "blob",
 			});
-		},
-		async approve() {
-			throw new Error("Feishu has no join requests");
 		},
 	};
 

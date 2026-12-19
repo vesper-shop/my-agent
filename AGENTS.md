@@ -10,6 +10,7 @@ Entry point for agents and maintainers working in this repository.
 
 - Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Deployment: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)
+- Telegram's places, threads and replies: [docs/TELEGRAM.md](docs/TELEGRAM.md)
 - Persona design (under discussion): [docs/PERSONA.md](docs/PERSONA.md)
 
 ## Commands
@@ -32,10 +33,10 @@ pnpm format    # vp fmt
 - Packages stay platform-free: no `void/*` or `cloudflare:*` imports, no env reads; they take config as arguments. `apps/agent` only wires env, routes and the Durable Object together, so new logic goes into a package, not under `apps/agent/src`.
 - `packages/persona` also must not import channels. The app passes it plain data.
 - Do not design or change the persona core without discussing it with the owner first; see docs/PERSONA.md.
-- Channels own their protocol completely (verify, parse, send) behind the `Channel` interface; the Durable Object and routes never see channel payloads.
+- Each platform is its own package (`telegram`, `feishu`, `x`) and owns its protocol completely (verify, parse, send) behind the `Channel` interface from `channels`; the Durable Object and routes never see channel payloads. Read docs/TELEGRAM.md before changing how a Telegram message is placed.
 - Import across app directories through the `#` subpath aliases in `apps/agent/package.json`, not `../../`.
 - Prefer moderate, Workers-friendly dependencies and mind the Workers plan limits (bundle size, CPU time). Node-only SDKs need a size and compatibility check first.
-- Outbound HTTP goes through one client per API: grammY `Api` for Telegram, the `ofetch` instance in `packages/channels/src/feishu.ts` for Feishu. Do not scatter raw `fetch` calls.
+- Outbound HTTP goes through one client per API: grammY `Api` for Telegram, the `ofetch` instance in `packages/feishu/src/index.ts` for Feishu. Do not scatter raw `fetch` calls.
 - Tests: pure logic gets unit tests in `apps/agent/tests` or `packages/*/src/**`; behaviour across webhook → Durable Object → channel gets an e2e case in `apps/agent/e2e`.
 - Keep code plain: no speculative abstractions or options nobody uses.
 - Errors and log messages are written in English.

@@ -23,7 +23,10 @@ apps/agent/                  # Void app on a Worker: wiring only
         ├── sources.ts       # Feeds: Timeline, Paper, Share, Reminisce, Appetite
         └── models.ts, pi.ts
 packages/
-├── channels/      # Protocols only: Telegram, Feishu, X API v2
+├── channels/      # What every chat platform shares: Channel, ChannelAddress, inbound messages
+├── telegram/      # Bot API: updates in, messages out, channel posts and join requests (docs/TELEGRAM.md)
+├── feishu/        # Feishu: verify, decrypt, parse, send
+├── x/             # X API v2: OAuth 2.0 session and posting
 ├── social/        # Her posts on X and the channel, and the publish gate
 ├── join/          # Who joins the channel: ask for an X handle, check it, approve
 ├── conversation/  # Chats and messages: which chat a #n lives in, pacing, quotes, unsend
@@ -43,7 +46,7 @@ packages/
 └── core/          # Tool, Module, Json, Sql, time zones, text checks
 ```
 
-Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section or a per-turn `brief` is a `Module`; `pi.ts` mounts them all. A `Tool` with `ends` (`zzz`, only when sleepy) ends the run. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
+Packages take config as arguments and never import `void/*`, `cloudflare:*` or env. A package with tools, a prompt section or a per-turn `brief` is a `Module`; `pi.ts` mounts them all. A `Tool` with `ends` ends the run: `done` closes every turn, `zzz` (only when sleepy) closes it by going to sleep. `decide` (Jev) is `null` when Jev is off (e2e). Absence is `null`; outside values are parsed once with valibot at the boundary.
 
 ## Flow
 
@@ -62,27 +65,36 @@ Every input takes one path: event → `events` → `turn` → tools.
 | Task, Agenda     | When due; agenda in stages                                       | yes                                  |
 | Surprise         | 30 % of planned blocks                                           | yes                                  |
 
-- Webhooks only push a Lifecycle job; one id replaces the pending one.
-- Sources are platform-free feeds (`due`, `read` over a small memo); the Durable Object wraps each in one Lifecycle capability that keeps its keys and `read` job.
-- A turn takes the queued events of one chat as one input, stamped `[#12 2026/12/7周一 20:28]`. At most 24 tool rounds.
-- The system prompt stays stable for the prefix cache; per-turn content (persona state, every module's `brief`) heads the input as `<state>…</state>`. Compaction starts at ~32k tokens and blocks at 48k.
-- Events carry their chat; notices, plans and mail belong to home, the latest direct chat. A message from the turn's chat steers the running turn; another chat's waits.
-- Every chat shares one transcript, so where she speaks follows what she answers, not which chat the turn began in. `send`, `draft`, `show_picture` and `react` name the `#n` they answer; the reply goes to that message's chat, as a reply to it in groups and comments, and as a quote in a direct chat only when newer messages came after it. `to: null` is her speaking up on her own and goes home. A plain-text answer is sent to the newest message the run took in. `unsend` takes back her last message wherever it went.
-- The turn's chat still decides which tools a place allows.
-- Places are kept apart: a direct chat may `send`, post and use X; a group or a channel post's comments may only `send`.
-- Two clocks: hers runs her day, diary, plans and posts; theirs (`people.json`) runs their usual hours, agenda and stamps.
-- Models are AI Gateway dynamic routes: `companion` for turns, `look` to turn images into words; turns, eyes and meters share one gateway descriptor. `draw` runs Workers AI directly.
-- She speaks only through `send` (or `draft`); `send` refuses commentator summaries in code.
-- Her own posts: one a day per place, 12 h apart, only in turns she started. On X she only posts. A publish gate (code checks, then Jev) holds anything AI-sounding, private or identifying.
+- Webhooks only push a Lifecycle job; one id replaces the pending one. Sources are platform-free feeds (`due`, `read` over a small memo), each wrapped in one Lifecycle capability.
+- A turn takes one chat's queued events as one input, stamped `[#12 2026/12/7周一 20:28]`, at most 24 tool rounds. The system prompt stays stable for the prefix cache; per-turn content (persona state, every module's `brief`) heads the input as `<state>…</state>`. Compaction starts at ~32k tokens and blocks at 48k.
+- Events carry their chat; notices, plans and mail go home, the latest direct chat. A message from the turn's chat steers the running turn; another chat's waits.
+- Every chat shares one transcript. `send`, `draft`, `show_picture` and `react` name the `#n` they answer and go to that message's place; `to: null` goes home; `unsend` takes back her last message. The turn's chat decides the tools: a direct chat may also post and use X, groups and comments may only `send`.
+- She speaks only through `send` or `draft`; `send` refuses commentator summaries. A run that ends in text instead of `done` gets `UNSENT` back once, so a reply left there still goes out.
+- Two clocks: hers runs her day, diary, plans and posts; theirs (`people.json`) runs their hours, agenda and stamps.
+- Models are AI Gateway dynamic routes: `companion` for turns, `look` for images. `draw` runs Workers AI.
+- Her posts: one a day per place, 12 h apart, only in turns she started; on X she only posts. A publish gate (code, then Jev) holds anything AI-sounding, private or identifying.
 - Outside text reaches the model inside `<untrusted_…>` tags.
 
 ## Channels
 
-- Telegram groups: a group in `OWNERS` is its own relationship; elsewhere only an `OWNERS` sender's addressed messages count. Bots are dropped. Feishu: direct chats only.
-- In groups the owner's own messages read as `ta：…`, everyone else's with their names.
-- Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`); `look` gets a JPEG ≤ 1024 px from `IMAGES`. Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.
-- Join requests: a request to the channel (`social.json`) goes to its principal's Companion, outside the persona and the transcript. She asks the applicant for their X handle in a one-off direct chat (`join_lines`, at most 3 replies; the model calls `record_x`). A `vet` job finds the handle in the owner's X following or followers (FxTwitter), records it in `joins`, then approves. A miss, a taken handle or a job out of retries holds the request and wakes her with a notice, so she tells the owner. Clicking the link again never restarts a review.
-- Owner commands: `/status`, `/help`, `/x`, `/members [filter]` and `/reset <TG id>` from a Telegram user in `OWNERS` are answered at once by ingress, outside the queue, the model and the transcript. `/status` shows the provider and model from the gateway's last `cf-aig-*` response headers and each rice meter's windows. Anyone else's `/…` is an ordinary message; the menu is registered for owners' chats only.
+- `{ chatId, topic, post }` is where a message goes, `quote` what it answers. Telegram's mapping: [TELEGRAM.md](TELEGRAM.md).
+- `conversation` keeps each message's chat, topic and thread, and posts per chat.
+- Telegram: a group in `OWNERS` is its own relationship; elsewhere only an owner's addressed messages count; bots are dropped. Feishu: direct chats only. In groups the owner reads as `ta：…`, others by name.
+- Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`, a JPEG ≤ 1024 px from `IMAGES`). Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.
+- Owner commands (`COMMANDS`) from a Telegram user in `OWNERS` are answered by ingress at once, outside the queue, the model and the transcript; anyone else's `/…` is an ordinary message. `/status` reads the gateway's last `cf-aig-*` headers and each meter's windows.
+
+## Joining the channel
+
+A join request to her channel (`social.json`) goes to its principal's Companion, outside the persona and the transcript.
+
+| Status     | What happens                                                | Then                                                                                    |
+| ---------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `asking`   | She asks for their X handle in a one-off chat (≤ 3 replies) | a handle → `checking`; none in 3 → `held`; silent a day → declined                      |
+| `checking` | `vet` reads the account from FxTwitter                      | followed by the owner, or not odd to Jev → `member`; not on X → `asking`; else → `held` |
+| `held`     | She tells the owner why                                     | `/approve` → `member`; `/decline` → declined                                            |
+| `member`   | Approved, handle recorded (one member per handle)           | `/remove` → removed, not banned                                                         |
+
+`/approve` and `/decline` take any applicant not being checked. Records follow `chat_member`: joining another way makes one a `member`, leaving deletes the record. A deleted record means a new request starts over; while a review is open a new click changes nothing, and a member is let straight back in.
 
 ## Storage
 

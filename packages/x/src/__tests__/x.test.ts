@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { createXApi } from "../x/api";
-import { createXSession, type XSession, type XState } from "../x/session";
+import { createXApi } from "../api";
+import { createXSession, type XSession, type XState } from "../session";
 
 afterEach(() => vi.unstubAllGlobals());
 

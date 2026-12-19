@@ -1,4 +1,6 @@
-import type { Channel, ChannelAdapter, FeishuConfig, TelegramConfig } from "@my-agent/channels";
+import type { Channel } from "@my-agent/channels";
+import type { FeishuConfig } from "@my-agent/feishu";
+import type { TelegramAdapter, TelegramConfig } from "@my-agent/telegram";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => {
@@ -24,23 +26,28 @@ const state = vi.hoisted(() => {
 	};
 });
 
-function fakeAdapter(): ChannelAdapter {
-	const channel: Channel = {
-		send: async () => "1",
-		publish: async (chatId, text, image) => {
-			state.published.push({ chatId, text, image });
-			return { id: "p1", refused: null };
-		},
-		sticker: async () => {},
-		photo: async () => "1",
-		typing: async () => {},
-		react: async () => {},
-		unsend: async () => {},
-		image: async () => new Blob(),
-		approve: async () => {},
-	};
+const fake: Channel = {
+	send: async () => "1",
+	sticker: async () => {},
+	photo: async () => "1",
+	typing: async () => {},
+	react: async () => {},
+	unsend: async () => {},
+	image: async () => new Blob(),
+};
+
+function fakeAdapter(): TelegramAdapter {
 	return {
-		channel,
+		channel: {
+			...fake,
+			publish: async (chatId, text, image) => {
+				state.published.push({ chatId, text, image });
+				return { id: "p1", refused: null };
+			},
+			approve: async () => true,
+			decline: async () => {},
+			remove: async () => {},
+		},
 		webhook: (onMessage) => {
 			state.webhooks += 1;
 			return async (request) => {
@@ -51,7 +58,9 @@ function fakeAdapter(): ChannelAdapter {
 					eventId: "1",
 					name: "help",
 					args: "",
-					address: { chatId: "42", replyTo: null },
+					chatId: "42",
+					topic: null,
+					quote: null,
 				});
 				return new Response(await request.text());
 			};
@@ -61,11 +70,13 @@ function fakeAdapter(): ChannelAdapter {
 
 vi.mock("void/env", () => ({ env: state.env }));
 vi.mock("#ingress", () => ({ deliver: async () => {} }));
-vi.mock("@my-agent/channels", () => ({
+vi.mock("@my-agent/telegram", () => ({
 	createTelegram: (config: TelegramConfig) => {
 		state.telegram.push(config);
 		return fakeAdapter();
 	},
+}));
+vi.mock("@my-agent/feishu", () => ({
 	createFeishu: (config: FeishuConfig) => {
 		state.feishu.push(config);
 		return fakeAdapter();

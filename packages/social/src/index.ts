@@ -1,4 +1,5 @@
-import type { Published, XApi } from "@my-agent/channels";
+import type { Published } from "@my-agent/channels";
+import type { XApi } from "@my-agent/x";
 import type { Decide } from "@my-agent/decide";
 import type { Module, Sql, Tool } from "@my-agent/core";
 import { createLedger } from "./ledger";

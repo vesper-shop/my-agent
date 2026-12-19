@@ -1,12 +1,6 @@
 import { waitUntil } from "cloudflare:workers";
 import { env } from "void/env";
-import {
-	COMMANDS,
-	type Command,
-	type InboundCommand,
-	type InboundJoin,
-	type InboundMessage,
-} from "@my-agent/channels";
+import { COMMANDS, type Command, type InboundCommand, type Inbound } from "@my-agent/channels";
 import { channel } from "#channels";
 import socialConfig from "#companion/social.json";
 import { Companion } from "#durable/companion";
@@ -17,8 +11,6 @@ const HELP = Object.entries(COMMANDS)
 	.map(([name, description]) => `/${name} — ${description}`)
 	.join("\n");
 
-const NO_DOOR = "这个账号没有要审核的频道。";
-
 const ANSWERS: {
 	[name in Command]: (
 		companion: ReturnType<typeof Companion.get>,
@@ -28,34 +20,34 @@ const ANSWERS: {
 } = {
 	status: (companion) => companion.status(),
 	help: async () => HELP,
-	x: (companion, _command, origin) =>
-		companion.xLogin(`${origin}/x/callback`).catch(() => "这个账号没有配置 X。"),
-	members: (companion, command) => companion.members(command.args).catch(() => NO_DOOR),
-	reset: (companion, command) => companion.reset(command.args).catch(() => NO_DOOR),
+	x: (companion, _command, origin) => companion.xLogin(`${origin}/x/callback`),
+	members: (companion, command) => companion.members(command.args),
+	approve: (companion, command) => companion.approve(command.args),
+	decline: (companion, command) => companion.decline(command.args),
+	remove: (companion, command) => companion.remove(command.args),
 };
 
 async function answer(principal: string, command: InboundCommand, origin: string) {
 	const text = await ANSWERS[command.name](Companion.get(principal), command, origin);
-	await channel(command.channel).send(command.address, text, null);
+	const to = { chatId: command.chatId, topic: command.topic, post: null };
+	await channel(command.channel).send(to, text, command.quote);
 }
 
-export async function deliver(
-	message: InboundMessage | InboundCommand | InboundJoin,
-	origin: string,
-): Promise<void> {
+export async function deliver(message: Inbound, origin: string): Promise<void> {
 	const sender = `${message.channel}:${message.senderId}`;
 	if (message.kind === "command") {
 		const owner = env.OWNERS[sender];
 		if (owner) waitUntil(answer(owner, message, origin));
 		return;
 	}
-	if (message.kind === "join") {
+	if (message.kind === "join" || message.kind === "member") {
 		const door = DOORS.find(([, chat]) => chat === message.chatId);
 		if (door) waitUntil(Companion.get(door[0]).admit(message));
-		else console.warn("Ignored a join request to a chat with no door", message.chatId);
+		else if (message.kind === "join")
+			console.warn("Ignored a join request to a chat with no door", message.chatId);
 		return;
 	}
-	const chat = message.kind === "reaction" ? null : `${message.channel}:${message.address.chatId}`;
+	const chat = message.kind === "reaction" ? null : `${message.channel}:${message.chatId}`;
 	const addressed = message.kind === "reaction" || message.addressed;
 	const principal = (chat && env.OWNERS[chat]) || (addressed && env.OWNERS[sender]);
 	const delivered =

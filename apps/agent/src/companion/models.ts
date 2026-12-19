@@ -194,9 +194,9 @@ export interface Multipart {
 const jpeg = (base64: string) =>
 	new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: "image/jpeg" });
 
-export function workersPaint(
-	run: (input: { multipart: Multipart }) => Promise<{ image?: string }>,
-): Paint {
+const Painted = v.object({ image: v.string() });
+
+export function workersPaint(run: (input: { multipart: Multipart }) => Promise<object>): Paint {
 	return async (prompt) => {
 		const form = new FormData();
 		form.append("prompt", prompt);
@@ -206,8 +206,10 @@ export function workersPaint(
 		const contentType = request.headers.get("content-type");
 		if (request.body === null || contentType === null)
 			throw new Error("Image request form did not serialize");
-		const { image } = await run({ multipart: { body: request.body, contentType } });
-		if (!image) throw new Error("Image generation returned no image");
+		const { image } = v.parse(
+			Painted,
+			await run({ multipart: { body: request.body, contentType } }),
+		);
 		return jpeg(image);
 	};
 }

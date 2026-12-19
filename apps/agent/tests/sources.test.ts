@@ -60,7 +60,7 @@ describe("timeline", () => {
 					views: null,
 					article: null,
 				}),
-				linked: async () => null,
+				account: async () => null,
 			},
 			handles: ["a", "b"],
 			curious: async () => true,

@@ -14,20 +14,19 @@ import { defineDurableObject } from "void/durable";
 import type { CloudBindings } from "void/handler";
 import { env } from "void/env";
 import {
-	createXApi,
-	createXSession,
 	InboundJoin,
+	InboundMember,
 	InboundMessage,
-	XState,
 	type ChannelName,
 	type InboundText,
 } from "@my-agent/channels";
+import { createXApi, createXSession, XState } from "@my-agent/x";
 import { createSocial, type Place } from "@my-agent/social";
 import { createConversation } from "@my-agent/conversation";
 import { createEvents } from "@my-agent/events";
 import { jev } from "@my-agent/decide";
 import { createMemory, createNowledge } from "@my-agent/memory";
-import { zone } from "@my-agent/core";
+import { HOUR, zone } from "@my-agent/core";
 import { createPersona, type Room, type Stored } from "@my-agent/persona";
 import { createRice, report, type Gateway } from "@my-agent/rice";
 import { createStickers, StickerState } from "@my-agent/stickers";
@@ -40,7 +39,7 @@ import { createPlans } from "@my-agent/plans";
 import { createTriage, Mail, type Delivered } from "@my-agent/triage";
 import { createWorld, createX, daily, retell, statusLinks } from "@my-agent/world";
 import * as v from "valibot";
-import { channel, telegramChannel } from "#channels";
+import { channel, telegram, telegramChannel } from "#channels";
 import character from "#companion/character.md?raw";
 import follow from "#companion/follow.json";
 import people from "#companion/people.json";
@@ -89,6 +88,7 @@ const Weigh = v.object({ said: v.string() });
 const Vet = v.object({ user: v.string(), handle: v.string() });
 const Knock = v.object({ user: v.string(), text: v.string() });
 const Seen = v.object({ provider: v.string(), model: v.string(), at: v.number() });
+const NO_DOOR = "这个账号没有要审核的频道。";
 const VET_RETRY = { maxAttempts: 5, baseDelayMs: 10_000, maxDelayMs: 120_000 };
 const Text = v.nullish(v.string(), null);
 const Count = v.nullish(v.number(), null);
@@ -350,7 +350,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	private readonly registry = createRegistry();
 	readonly harness = new PiHarness({
 		harness: ({ storage, context, instrument }) => {
-			this.registry.install(personaExtension(this.persona, this.events));
+			this.registry.install(personaExtension(this.persona, () => this.events.settle()));
 			this.registry.install(failuresExtension);
 			for (const module of this.modules) this.registry.install(moduleExtension(module));
 			this.registry.install(
@@ -440,10 +440,12 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		);
 		for (const job of this.rhythm.arm(Date.now()))
 			if (!this.lifecycle.jobs.get(job.id)) await this.lifecycle.jobs.push(job);
+		if (this.join && !this.lifecycle.jobs.get("expire"))
+			await this.lifecycle.jobs.push({ id: "expire", fn: "expire", time: Date.now() });
 	}
 
 	async xLogin(redirect: string) {
-		if (!this.xSession) throw new Error("X is not configured for this principal");
+		if (!this.xSession) return "这个账号没有配置 X。";
 		return this.xSession.begin(redirect, `${this.ctx.id.name}.${crypto.randomUUID()}`);
 	}
 
@@ -453,11 +455,19 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	async members(query: string) {
-		return this.door().list(query);
+		return this.join ? this.join.list(query) : NO_DOOR;
 	}
 
-	async reset(user: string) {
-		return this.door().reset(user);
+	async approve(user: string) {
+		return this.join ? this.join.approve(user) : NO_DOOR;
+	}
+
+	async decline(user: string) {
+		return this.join ? this.join.decline(user) : NO_DOOR;
+	}
+
+	async remove(user: string) {
+		return this.join ? this.join.remove(user) : NO_DOOR;
 	}
 
 	async status() {
@@ -482,12 +492,12 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		].join("\n");
 	}
 
-	async admit(request: InboundJoin) {
+	async admit(event: InboundJoin | InboundMember) {
 		await this.lifecycle.jobs.push({
-			id: `join:${request.eventId}`,
-			fn: "join",
+			id: `${event.kind}:${event.eventId}`,
+			fn: event.kind,
 			time: Date.now(),
-			payload: request,
+			payload: event,
 		});
 	}
 
@@ -525,7 +535,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		if (job.fn === "weigh") return this.weigh(v.parse(Weigh, job.payload).said);
 		if (job.fn === "heartbeat") return this.rhythm.heartbeat();
 		if (job.fn === "night") return this.rhythm.night();
-		if (job.fn === "plan" || job.fn === "task" || job.fn === "agenda") return this.rhythm.plan();
+		if (job.fn === "plan") return this.rhythm.plan();
 		if (job.fn === "mail") return this.triageMail(v.parse(Mail, job.payload));
 		if (job.fn === "join") {
 			const { senderId, chatId, name } = v.parse(InboundJoin, job.payload);
@@ -538,6 +548,14 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		if (job.fn === "vet") {
 			const { user, handle } = v.parse(Vet, job.payload);
 			return this.door().check(user, handle);
+		}
+		if (job.fn === "member") {
+			const { senderId, inside } = v.parse(InboundMember, job.payload);
+			return this.door().changed(senderId, inside);
+		}
+		if (job.fn === "expire") {
+			await this.door().expire();
+			return { rescheduleAt: Date.now() + HOUR };
 		}
 		throw new Error(`Unknown job ${job.fn}`);
 	}
@@ -557,10 +575,13 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			self: { name: this.persona.character.name, voice: this.persona.character.voice },
 			talk: (system, chat) => converse(this.setup, system, chat),
 			send: async (user, text) => {
-				await channel("telegram").send({ chatId: user, replyTo: null }, text, null);
+				await telegram().send({ chatId: user, topic: null, post: null }, text, null);
 			},
-			approve: (chat, user) => channel("telegram").approve(chat, user),
-			linked: (handle) => this.x.linked(owner, handle),
+			approve: (chat, user) => telegram().approve(chat, user),
+			decline: (chat, user) => telegram().decline(chat, user),
+			remove: (chat, user) => telegram().remove(chat, user),
+			account: (handle) => this.x.account(owner, handle),
+			decide: this.decide,
 			vet: async (user, handle) => {
 				await this.lifecycle.jobs.push({
 					id: `vet:${user}`,
@@ -586,9 +607,9 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	}
 
 	private place(): Place {
-		const here = this.conversation.here();
-		if (here === null) throw new Error("No turn has begun in any chat");
-		return here.direct ? "direct" : "group";
+		const direct = this.conversation.direct();
+		if (direct === null) throw new Error("No turn has begun in any chat");
+		return direct ? "direct" : "group";
 	}
 
 	private recent() {
@@ -625,7 +646,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		const same = queued.chat === this.conversation.current();
 		const busy = (await this.harness.session().busy()) || (await this.harness.pending()).length > 0;
 		if (busy && !same) return { rescheduleAt: Date.now() + BUSY_RETRY_MS };
-		if (!busy) await this.persona.observe({ kind: "wake" });
+		if (!busy || queued.said) await this.persona.observe({ kind: "wake" });
 		this.persona.recall(queued.said);
 		if (queued.said) await this.memory.recall(queued.said);
 		await this.harness.submit(`${await brief(this.persona, this.modules)}\n${queued.input}`, {

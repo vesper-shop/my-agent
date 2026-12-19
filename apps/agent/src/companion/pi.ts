@@ -94,15 +94,14 @@ export async function brief(persona: Persona, modules: Module[]) {
 	return `<state>\n${parts.join("\n\n")}\n</state>`;
 }
 
-export interface Run {
-	replying(): boolean;
-	answer(): number | null;
-	settle(): void;
-}
+export const UNSENT =
+	"Your text was not sent: nobody sees plain text. If it was meant for them, say it with send; then end the turn with done.";
 
-export function personaExtension(persona: Persona, run: Run) {
-	const send = persona.tools.find((t) => t.name === "send");
-	if (!send) throw new Error("Persona has no send tool");
+const Reminded = v.tuple([
+	v.object({ model: v.tuple([v.object({ content: v.literal(UNSENT) })]) }),
+]);
+
+export function personaExtension(persona: Persona, settle: () => void) {
 	return defineExtension({
 		name: "persona",
 		sections: [section("persona", async () => (await persona.turn()).stable, { tag: false })],
@@ -121,18 +120,14 @@ export function personaExtension(persona: Persona, run: Run) {
 						},
 					};
 				},
-				async onYield(answer) {
-					const text = answer.content
-						.flatMap((c) => (c.type === "text" ? [c.text] : []))
-						.join("\n")
-						.trim();
-					const silent = async () => (await persona.inspect()).snapshot.turn.bubbles === 0;
-					if (text && run.replying() && (await silent())) {
-						const result = await send.execute({ text, to: run.answer() });
-						if (await silent())
-							return { kind: "continue", continue: `Your answer was not sent: ${result}` };
-					}
-					run.settle();
+				async onYield(answer, api, context) {
+					if (!answer.content.some((c) => c.type === "text" && c.text.trim())) return;
+					const { items } = await api.entries({ order: "descending" }, 1, undefined, context);
+					if (!v.is(Reminded, items)) return { kind: "continue", continue: UNSENT };
+					console.warn("Turn ended in text again; it was not sent");
+				},
+				afterRun() {
+					settle();
 				},
 			}),
 		],

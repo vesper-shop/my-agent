@@ -13,14 +13,12 @@ function setup(decide: Decide | null = null) {
 	const reacted: string[] = [];
 	const channel: Channel = {
 		send: async () => "1",
-		publish: async () => ({ id: "1", refused: null }),
 		sticker: async () => {},
 		photo: async () => "2",
 		typing: async () => {},
 		react: async (_chat, messageId, reaction) => void reacted.push(`${messageId}:${reaction}`),
 		unsend: async () => {},
 		image: async () => new Blob(),
-		approve: async () => {},
 	};
 	const sql = nodeSql();
 	const conversation = createConversation({
@@ -83,11 +81,12 @@ const dm = (eventId: string, messageId: string): InboundText => ({
 	kind: "text",
 	eventId,
 	messageId,
-	address: { chatId: "42", replyTo: null },
+	chatId: "42",
+	topic: null,
+	thread: null,
 	text: "在吗",
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from: null,
 	addressed: true,
@@ -95,7 +94,7 @@ const dm = (eventId: string, messageId: string): InboundText => ({
 });
 const group = (eventId: string, messageId: string): InboundText => ({
 	...dm(eventId, messageId),
-	address: { chatId: "-100", replyTo: messageId },
+	chatId: "-100",
 	direct: false,
 });
 

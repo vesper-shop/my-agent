@@ -1,11 +1,10 @@
-import type { Draft, XApi } from "@my-agent/channels";
+import type { Draft, XApi } from "@my-agent/x";
 import type { Decide, State } from "@my-agent/decide";
 import { HOUR } from "@my-agent/core";
 import { nodeSql, toolNamed } from "@my-agent/core/testing";
 import * as v from "valibot";
 import { describe, expect, it } from "vite-plus/test";
 import { createSocial, type Place } from "../index";
-import { createLedger } from "../ledger";
 import { weight } from "../limits";
 
 const CLEAN: Record<string, number> = {
@@ -227,7 +226,8 @@ describe("review", () => {
 		const states: State[] = [];
 		const { tweet } = setup(judge({}, states), null);
 		await tweet("好可爱");
-		expect(Object.keys(states[0] ?? {})).not.toContain("target");
+		expect(states).toHaveLength(1);
+		expect(states[0]).not.toHaveProperty("target");
 	});
 });
 
@@ -269,28 +269,5 @@ describe("channel", () => {
 		expect(calls.at(-1)).toBe("channel 今天的蛋饼 [jpeg]");
 		expect(social.mine("31")).toBe(true);
 		expect(social.mine("32")).toBe(false);
-	});
-});
-
-describe("ledger", () => {
-	it("drops what replies, likes and reposts left behind", async () => {
-		const sql = nodeSql();
-		sql.exec(
-			"CREATE TABLE social_acts (id TEXT, kind TEXT NOT NULL, target TEXT, at INTEGER NOT NULL, requested INTEGER NOT NULL DEFAULT 0)",
-		);
-		sql.exec("CREATE INDEX social_acts_kind ON social_acts (kind, target)");
-		sql.exec("INSERT INTO social_acts VALUES ('1', 'post', NULL, 1, 0), (NULL, 'like', '9', 2, 0)");
-		createLedger(sql);
-		expect(sql.exec("SELECT name FROM pragma_table_info('social_acts')").toArray()).toEqual([
-			{ name: "id" },
-			{ name: "kind" },
-			{ name: "at" },
-			{ name: "requested" },
-			{ name: "text" },
-		]);
-		expect(sql.exec("SELECT id, kind FROM social_acts").toArray()).toEqual([
-			{ id: "1", kind: "post" },
-		]);
-		createLedger(sql);
 	});
 });

@@ -1,4 +1,4 @@
-import type { XApi } from "@my-agent/channels";
+import type { XApi } from "@my-agent/x";
 import { tool, type Tool } from "@my-agent/core";
 import * as v from "valibot";
 import type { Ledger } from "./ledger";

@@ -107,7 +107,8 @@ export function createReview(
 		console.warn(
 			"Review held a draft",
 			place,
-			failed.map(([key]) => `${key}=${answers[key]?.noul}`).join(" "),
+			failed.map(([key]) => key),
+			answers,
 		);
 		return failed.map(([, check]) => check.reason).join("; ");
 	};

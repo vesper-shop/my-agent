@@ -67,7 +67,7 @@ export function createNowledge({ url, apiKey, space, source }: NowledgeOptions):
 		const transport = new StreamableHTTPClientTransport(new URL(`${url}/mcp/`), {
 			requestInit: { headers: { Authorization: `Bearer ${apiKey}` } },
 			fetch: (input, init) =>
-				init !== undefined && init.method === "GET"
+				init && init.method === "GET"
 					? Promise.resolve(new Response(null, { status: 405 }))
 					: fetch(input, init),
 		});

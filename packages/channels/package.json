@@ -7,8 +7,6 @@
 		".": "./src/index.ts"
 	},
 	"dependencies": {
-		"grammy": "1.48.0",
-		"ofetch": "1.5.1",
 		"valibot": "1.6.0"
 	}
 }

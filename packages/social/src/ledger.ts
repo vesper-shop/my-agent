@@ -4,18 +4,9 @@ import * as v from "valibot";
 export type Act = "post" | "channel";
 
 const SCHEMA = [
-	"CREATE TABLE IF NOT EXISTS social_acts (id TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, requested INTEGER NOT NULL CHECK (requested IN (0, 1)))",
+	"CREATE TABLE IF NOT EXISTS social_acts (id TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL, requested INTEGER NOT NULL CHECK (requested IN (0, 1)), text TEXT)",
 	"CREATE INDEX IF NOT EXISTS social_acts_kind_at ON social_acts (kind, at)",
-	"DROP TABLE IF EXISTS social_seen",
 ];
-
-const REPLIES_ERA = [
-	"DROP INDEX IF EXISTS social_acts_kind",
-	"ALTER TABLE social_acts DROP COLUMN target",
-	"DELETE FROM social_acts WHERE kind NOT IN ('post', 'channel') OR id IS NULL",
-];
-
-const TEXT = "ALTER TABLE social_acts ADD COLUMN text TEXT";
 const RECENT = 8;
 
 const Last = v.object({ at: v.nullable(v.number()) });
@@ -25,15 +16,6 @@ export type Ledger = ReturnType<typeof createLedger>;
 
 export function createLedger(sql: Sql) {
 	for (const statement of SCHEMA) sql.exec(statement);
-	if (
-		sql.exec("SELECT 1 FROM pragma_table_info('social_acts') WHERE name = 'target'").toArray()
-			.length
-	)
-		for (const statement of REPLIES_ERA) sql.exec(statement);
-	if (
-		!sql.exec("SELECT 1 FROM pragma_table_info('social_acts') WHERE name = 'text'").toArray().length
-	)
-		sql.exec(TEXT);
 	const exists = (query: string, ...params: string[]) =>
 		sql.exec(query, ...params).toArray().length > 0;
 	return {

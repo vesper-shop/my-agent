@@ -128,7 +128,7 @@ const persistenceOf = (kind: OccEmotion, { relevance }: Appraisal) =>
 export function emotionsFrom(appraisal: Appraisal): { kind: OccEmotion; intensity: number }[] {
 	const out: { kind: OccEmotion; intensity: number }[] = [];
 	const relevance = relevanceScale(appraisal);
-	const add = (kind: OccEmotion, value: number, scale = relevance) => {
+	const add = (kind: OccEmotion, value: number, scale: number) => {
 		const intensity = Math.min(1, Math.abs(value) * scale);
 		if (intensity >= 0.05) out.push({ kind, intensity });
 	};
@@ -152,11 +152,13 @@ export function emotionsFrom(appraisal: Appraisal): { kind: OccEmotion; intensit
 							? "joy"
 							: "distress",
 				strength,
+				relevance,
 			);
 		else
 			add(
 				good && praised ? "gratitude" : !good && !praised ? "anger" : good ? "joy" : "distress",
 				strength,
+				relevance,
 			);
 	} else {
 		if (d !== null) {
@@ -176,13 +178,14 @@ export function emotionsFrom(appraisal: Appraisal): { kind: OccEmotion; intensit
 							: d > 0
 								? "joy"
 								: "distress";
-			add(kind, d);
+			add(kind, d, relevance);
 		}
 		if (act) {
 			const p = act.praiseworthiness;
 			add(
 				act.agent === "self" ? (p > 0 ? "pride" : "shame") : p > 0 ? "admiration" : "reproach",
 				p,
+				relevance,
 			);
 		}
 	}
@@ -193,6 +196,7 @@ export function emotionsFrom(appraisal: Appraisal): { kind: OccEmotion; intensit
 		add(
 			f.of === "disliked" ? (good ? "resentment" : "gloating") : good ? "happyFor" : "pity",
 			f.desirability,
+			relevance,
 		);
 	}
 	const look = appraisal.appealingness;

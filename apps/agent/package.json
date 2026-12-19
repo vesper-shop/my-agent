@@ -31,6 +31,7 @@
 		"@my-agent/decide": "workspace:*",
 		"@my-agent/draw": "workspace:*",
 		"@my-agent/events": "workspace:*",
+		"@my-agent/feishu": "workspace:*",
 		"@my-agent/join": "workspace:*",
 		"@my-agent/journal": "workspace:*",
 		"@my-agent/life": "workspace:*",
@@ -40,17 +41,19 @@
 		"@my-agent/rice": "workspace:*",
 		"@my-agent/social": "workspace:*",
 		"@my-agent/stickers": "workspace:*",
+		"@my-agent/telegram": "workspace:*",
 		"@my-agent/triage": "workspace:*",
 		"@my-agent/vesper": "workspace:*",
 		"@my-agent/world": "workspace:*",
-		"agents": "0.36.2",
-		"hono": "4.13.24",
+		"@my-agent/x": "workspace:*",
+		"agents": "0.37.1",
+		"hono": "4.13.27",
 		"ofetch": "1.5.1",
 		"valibot": "1.6.0"
 	},
 	"devDependencies": {
-		"@modelcontextprotocol/node": "2.1.2",
-		"@modelcontextprotocol/server": "2.5.0",
-		"void": "1.15.0"
+		"@modelcontextprotocol/node": "2.1.3",
+		"@modelcontextprotocol/server": "2.6.0",
+		"void": "1.18.1"
 	}
 }

@@ -82,36 +82,6 @@ describe("events", () => {
 		});
 	});
 
-	it("replying lasts until the run settles", () => {
-		const events = setup();
-		events.push({
-			chat: null,
-			id: "night:1",
-			text: "（该睡了。）",
-			at: AT,
-			ref: null,
-			user: false,
-			quiet: true,
-		});
-		events.done(["night:1"], false);
-		expect(events.replying()).toBe(false);
-		events.push({
-			chat: null,
-			id: "mail:1",
-			text: "（收到一封邮件）",
-			at: AT,
-			ref: null,
-			user: false,
-			quiet: false,
-		});
-		expect(events.replying()).toBe(false);
-		events.done(["mail:1"], false);
-		expect(events.replying()).toBe(true);
-		expect(events.answering()).toBe(false);
-		events.settle();
-		expect(events.replying()).toBe(false);
-	});
-
 	it("answering: the run takes in their message", () => {
 		const events = setup();
 		events.push({
@@ -132,14 +102,12 @@ describe("events", () => {
 			user: true,
 			quiet: false,
 		});
-		expect(events.answer()).toBeNull();
-		events.done(["telegram:1"], false);
 		events.done(["x:1"], false);
+		expect(events.answering()).toBe(false);
+		events.done(["telegram:1"], false);
 		expect(events.answering()).toBe(true);
-		expect(events.answer()).toBe(3);
 		events.settle();
 		expect(events.answering()).toBe(false);
-		expect(events.answer()).toBeNull();
 	});
 
 	it("a new run forgets a run that ended without settling", () => {
@@ -164,35 +132,25 @@ describe("events", () => {
 			quiet: false,
 		});
 		events.done(["share:1"], true);
-		expect(events.replying()).toBe(true);
 		expect(events.answering()).toBe(false);
-		expect(events.answer()).toBeNull();
 	});
 
-	it("adds quiet to an old queue", () => {
+	it("keeps an old reply with ref", () => {
 		const sql = nodeSql();
 		sql.exec(
-			"CREATE TABLE events (id TEXT PRIMARY KEY, ref INTEGER, text TEXT NOT NULL, at INTEGER NOT NULL, user INTEGER NOT NULL CHECK (user IN (0, 1)))",
-		);
-		sql.exec(
-			"INSERT INTO events (id, ref, text, at, user) VALUES ('mail:1', NULL, '（邮件）', ?, 0)",
-			AT,
+			"CREATE TABLE replying (id INTEGER PRIMARY KEY CHECK (id = 0), them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1)), ref INTEGER)",
 		);
 		const events = createEvents({ sql, timezone: "Asia/Shanghai", theirs: "Asia/Shanghai" });
-		expect(events.queued(null)?.ids).toEqual(["mail:1"]);
-		events.done(["mail:1"], false);
-		expect(events.replying()).toBe(true);
-		expect(events.answer()).toBeNull();
-	});
-
-	it("adds ref to an old reply", () => {
-		const sql = nodeSql();
-		sql.exec(
-			"CREATE TABLE replying (id INTEGER PRIMARY KEY CHECK (id = 0), them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1)))",
-		);
-		sql.exec("INSERT INTO replying (id, them) VALUES (0, 1)");
-		const events = createEvents({ sql, timezone: "Asia/Shanghai", theirs: "Asia/Shanghai" });
+		events.push({
+			chat: null,
+			id: "telegram:1",
+			text: "在吗",
+			at: AT,
+			ref: 3,
+			user: true,
+			quiet: false,
+		});
+		events.done(["telegram:1"], true);
 		expect(events.answering()).toBe(true);
-		expect(events.answer()).toBeNull();
 	});
 });

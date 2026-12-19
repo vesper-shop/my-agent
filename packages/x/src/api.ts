@@ -1,6 +1,6 @@
 import { ofetch } from "ofetch";
 import * as v from "valibot";
-import type { Published } from "../types";
+import type { Published } from "@my-agent/channels";
 import type { XSession } from "./session";
 
 export interface Draft {

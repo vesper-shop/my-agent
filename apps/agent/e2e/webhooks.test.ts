@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import * as v from "valibot";
+import { UNSENT } from "#companion/pi";
 import {
 	Completion,
 	feishuRequest,
@@ -150,24 +151,25 @@ describe("telegram webhook", () => {
 		);
 		expect(sent("/approveChatJoinRequest")).toHaveLength(0);
 
-		const reset = sent("/sendMessage").length;
+		const declined = sent("/sendMessage").length;
 		await telegram({
 			update_id: run + 905,
 			message: {
 				message_id: run + 905,
 				date: now(),
-				text: "/reset 77",
-				entities: [{ type: "bot_command", offset: 0, length: 6 }],
+				text: "/decline 77",
+				entities: [{ type: "bot_command", offset: 0, length: 8 }],
 				from: user(43),
 				chat: { id: 43, type: "private", first_name: "u" },
 			},
 		});
 		await waitFor(() =>
 			bodies("/sendMessage")
-				.slice(reset)
+				.slice(declined)
 				.some((b) => b.chat_id === "43"),
 		);
-		expect(bodies("/sendMessage").slice(reset).at(-1).text).toContain("已清掉 u（77）");
+		expect(bodies("/sendMessage").slice(declined).at(-1).text).toContain("已拒绝 u（77）");
+		expect(bodies("/declineChatJoinRequest")).toEqual([{ chat_id: String(DOOR), user_id: 77 }]);
 		await telegram({
 			update_id: run + 906,
 			chat_join_request: {
@@ -179,9 +181,40 @@ describe("telegram webhook", () => {
 		});
 		await waitFor(() =>
 			bodies("/sendMessage")
-				.slice(reset)
+				.slice(declined)
 				.some((b) => b.chat_id === "77"),
 		);
+
+		const members = async (id: number, inside: boolean) => {
+			const status = (yes: boolean) => ({ user: user(77), status: yes ? "member" : "left" });
+			await telegram({
+				update_id: run + id,
+				chat_member: {
+					chat: { id: DOOR, type: "channel", title: "c" },
+					from: user(43),
+					date: now(),
+					old_chat_member: status(!inside),
+					new_chat_member: status(inside),
+				},
+			});
+			await new Promise((r) => setTimeout(r, 2_000));
+			const before = sent("/sendMessage").length;
+			await telegram({
+				update_id: run + id + 1,
+				message: {
+					message_id: run + id + 1,
+					date: now(),
+					text: "/members 77",
+					entities: [{ type: "bot_command", offset: 0, length: 8 }],
+					from: user(43),
+					chat: { id: 43, type: "private", first_name: "u" },
+				},
+			});
+			await waitFor(() => sent("/sendMessage").length > before);
+			return bodies("/sendMessage").at(-1).text;
+		};
+		expect(await members(907, true)).toBe("已通过｜u（77）");
+		expect(await members(909, false)).toBe("还没有人申请加入。");
 	});
 
 	it("wrong secret", async () => {
@@ -400,7 +433,53 @@ describe("telegram webhook", () => {
 				.filter((b) => b.chat_id === String(GROUP));
 		await waitFor(() => replies().length > 0);
 		expect(JSON.stringify(lastPrompt())).toContain("评论区里的留言");
-		expect(replies()).toHaveLength(1);
+		expect(replies()).toEqual([
+			expect.objectContaining({ reply_parameters: expect.objectContaining({ message_id: 900 }) }),
+		]);
+	});
+
+	it("reacts without a word", async () => {
+		const before = sent("/sendMessage").length;
+		const commented = await telegram({
+			update_id: run + 80,
+			message: {
+				message_id: run + 80,
+				message_thread_id: 900,
+				date: now(),
+				text: "喵喵",
+				from: user(42),
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+			},
+		});
+		expect(commented.status).toBe(200);
+		await waitFor(() => bodies("/setMessageReaction").some((b) => b.message_id === run + 80));
+		await waitFor(() => sent("/chat/completions").some((c) => c.body.includes(UNSENT)));
+		await new Promise((r) => setTimeout(r, 1_000));
+		expect(bodies("/sendMessage").slice(before)).toEqual([]);
+	});
+
+	it("a comment left in text still goes under the post", async () => {
+		const posted = await telegram({
+			update_id: run + 85,
+			message: {
+				message_id: 985,
+				date: now(),
+				text: "小辫子（？",
+				is_automatic_forward: true,
+				sender_chat: { id: CHANNEL, type: "channel", title: "c" },
+				from: { id: 777000, is_bot: false, first_name: "Telegram" },
+				chat: { id: GROUP, type: "supergroup", title: "g" },
+			},
+		});
+		expect(posted.status).toBe(200);
+		await waitFor(() => bodies("/sendMessage").some((b) => b.text === "辫子好看"));
+		expect(bodies("/sendMessage").filter((b) => b.text === "辫子好看")).toEqual([
+			expect.objectContaining({
+				chat_id: String(GROUP),
+				reply_parameters: expect.objectContaining({ message_id: 985 }),
+			}),
+		]);
+		expect(sent("/chat/completions").some((c) => c.body.includes(UNSENT))).toBe(true);
 	});
 
 	it("tells them apart in the comments", async () => {
@@ -429,8 +508,13 @@ describe("telegram webhook", () => {
 		expect(all).toMatch(/aiden：[^"]*\\n她是谁/);
 		expect(all).toMatch(/ta：[^"]*\\n别理他/);
 		await waitFor(() => bodies("/sendMessage").slice(before).length > 0);
-		for (const reply of bodies("/sendMessage").slice(before))
-			expect(reply.chat_id).toBe(String(GROUP));
+		for (const reply of bodies("/sendMessage").slice(before)) {
+			expect(reply).toMatchObject({
+				chat_id: String(GROUP),
+				reply_parameters: { message_id: 900, allow_sending_without_reply: false },
+			});
+			expect(reply).not.toHaveProperty("message_thread_id");
+		}
 	});
 
 	it("two chats", async () => {
@@ -549,10 +633,6 @@ describe("routes", () => {
 		const response = await fetch(`${dev.url}/health`);
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({ ok: true });
-	});
-
-	it("has no x login page; owners ask for the link with /x", async () => {
-		expect((await fetch(`${dev.url}/x/login?principal=e2e`)).status).toBe(404);
 	});
 
 	it("x callback needs a code from an owner", async () => {

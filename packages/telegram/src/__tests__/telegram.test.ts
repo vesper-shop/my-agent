@@ -1,10 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import type { MessageEntity } from "grammy/types";
-import { createTelegram } from "../telegram";
-import type { InboundCommand, InboundJoin, InboundMessage } from "../types";
-import { serveApi, type Api } from "./api";
+import { createTelegram } from "..";
+import type { Inbound } from "@my-agent/channels";
+import { serveApi, type Api } from "@my-agent/core/testing";
 
 let api: Api;
+const refusals = new Map<string, object>();
+
+const refusal = (error_code: number, description: string) => ({
+	ok: false,
+	error_code,
+	description,
+});
 
 beforeAll(async () => {
 	api = await serveApi((path) => {
@@ -18,6 +25,11 @@ beforeAll(async () => {
 				result: { file_id: "big", file_unique_id: "u", file_path: "photos/1.jpg" },
 			};
 		if (path.startsWith("/file/")) return new Uint8Array([1, 2, 3]);
+		const refused = refusals.get(path);
+		if (refused) {
+			refusals.delete(path);
+			return refused;
+		}
 		return { ok: true, result: true };
 	});
 });
@@ -44,7 +56,7 @@ const message = (fields: object) => ({
 });
 
 async function receive(update: object) {
-	const received: (InboundMessage | InboundCommand | InboundJoin)[] = [];
+	const received: Inbound[] = [];
 	const handle = telegram().webhook(async (inbound) => {
 		received.push(inbound);
 	});
@@ -56,7 +68,6 @@ const inbound = { channel: "telegram", eventId: "10", messageId: "7", sentAt: 17
 const plain = {
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from: null,
 	addressed: true,
@@ -65,7 +76,6 @@ const plain = {
 const said = (from: string) => ({
 	attachment: null,
 	quoted: null,
-	thread: null,
 	origin: null,
 	from,
 	addressed: true,
@@ -80,7 +90,9 @@ describe("telegram", () => {
 				...inbound,
 				kind: "text",
 				senderId: "42",
-				address: { chatId: "42", replyTo: null },
+				chatId: "42",
+				topic: null,
+				thread: null,
 				text: "在吗",
 				...plain,
 			},
@@ -154,7 +166,9 @@ describe("telegram", () => {
 				...inbound,
 				kind: "post",
 				senderId: "-200",
-				address: { chatId: "-100", replyTo: "7" },
+				chatId: "-100",
+				topic: null,
+				thread: "7",
 				text: "新帖子",
 				...plain,
 				direct: false,
@@ -178,22 +192,42 @@ describe("telegram", () => {
 				...inbound,
 				kind: "text",
 				senderId: "42",
-				address: { chatId: "-100", replyTo: "7" },
+				chatId: "-100",
+				topic: null,
+				thread: "5",
 				text: "在吗",
 				...said("u"),
-				thread: "5",
 			},
 		]);
 	});
 
 	it("group chatter", async () => {
-		const thread = { message_id: 3, date: 1700000000, chat: group, text: "随便聊", from: owner };
-		const chatter = [
-			message({ chat: group }),
-			message({ chat: group, message_thread_id: 3, reply_to_message: thread }),
-		];
-		for (const update of chatter)
-			expect(await receive(update)).toMatchObject([{ from: "u", addressed: false }]);
+		const root = { message_id: 3, date: 1700000000, chat: group, text: "随便聊", from: owner };
+		expect(await receive(message({ chat: group }))).toMatchObject([
+			{ from: "u", addressed: false, thread: null, quoted: null },
+		]);
+		const reply = message({ chat: group, message_thread_id: 3, reply_to_message: root });
+		expect(await receive(reply)).toMatchObject([
+			{ from: "u", addressed: false, topic: null, thread: "3", quoted: "3" },
+		]);
+	});
+
+	it("forum topic", async () => {
+		const forum = { ...group, is_forum: true };
+		const opened = {
+			message_id: 9,
+			date: 1700000000,
+			chat: forum,
+			from: owner,
+			forum_topic_created: { name: "t", icon_color: 0 },
+		};
+		const inTopic = message({
+			chat: forum,
+			is_topic_message: true,
+			message_thread_id: 9,
+			reply_to_message: opened,
+		});
+		expect(await receive(inTopic)).toMatchObject([{ topic: "9", thread: null, quoted: null }]);
 	});
 
 	it("group addressed", async () => {
@@ -215,7 +249,7 @@ describe("telegram", () => {
 		];
 		for (const update of addressed)
 			expect(await receive(update)).toMatchObject([
-				{ kind: "text", address: { chatId: "-100", replyTo: "7" }, addressed: true },
+				{ kind: "text", chatId: "-100", addressed: true },
 			]);
 		const other = message({
 			chat: group,
@@ -309,25 +343,78 @@ describe("telegram", () => {
 		]);
 	});
 
+	it("member changes", async () => {
+		const user = { id: 7, is_bot: false, first_name: "小" };
+		const change = (old: object, now: object) => ({
+			chat_member: {
+				chat: channel,
+				from: user,
+				date: 1700000000,
+				old_chat_member: { user, ...old },
+				new_chat_member: { user, ...now },
+			},
+		});
+		const left = { status: "left" };
+		const member = { status: "member" };
+		const muted = { status: "restricted", is_member: true };
+		expect(await receive(change(left, member))).toEqual([
+			{
+				kind: "member",
+				channel: "telegram",
+				senderId: "7",
+				eventId: "10",
+				chatId: "-200",
+				inside: true,
+			},
+		]);
+		expect(await receive(change(member, { status: "kicked", until_date: 0 }))).toMatchObject([
+			{ kind: "member", inside: false },
+		]);
+		expect(await receive(change(member, muted))).toEqual([]);
+	});
+
 	it("wrong secret", async () => {
 		const handle = telegram().webhook(async () => {});
 		expect((await handle(post({}, "x"))).status).toBe(401);
 	});
 
-	it("reply in thread", async () => {
-		expect(await telegram().channel.send({ chatId: "-100", replyTo: "7" }, "看到了", null)).toBe(
-			"99",
-		);
+	it("comments go under their post", async () => {
+		expect(
+			await telegram().channel.send({ chatId: "-100", topic: null, post: "5" }, "看到了", "7"),
+		).toBe("99");
 		expect(api.bodies("/bott/sendMessage").at(-1)).toEqual({
 			chat_id: "-100",
 			text: "看到了",
+			reply_parameters: { message_id: 5, allow_sending_without_reply: false },
+		});
+	});
+
+	it("forum topic", async () => {
+		await telegram().channel.send({ chatId: "-100", topic: "9", post: null }, "嗯", "7");
+		expect(api.bodies("/bott/sendMessage").at(-1)).toEqual({
+			chat_id: "-100",
+			text: "嗯",
+			message_thread_id: 9,
 			reply_parameters: { message_id: 7, allow_sending_without_reply: true },
 		});
 	});
 
+	it("typing", async () => {
+		const before = api.bodies("/bott/sendChatAction").length;
+		await telegram().channel.typing({ chatId: "-100", topic: null, post: "5" });
+		await telegram().channel.typing({ chatId: "-100", topic: "9", post: null });
+		expect(api.bodies("/bott/sendChatAction").slice(before)).toEqual([
+			{ chat_id: "-100", action: "typing", message_thread_id: 9 },
+		]);
+	});
+
 	it("photo", async () => {
 		expect(
-			await telegram().channel.photo({ chatId: "42", replyTo: "7" }, new Blob(["jpeg-bytes"])),
+			await telegram().channel.photo(
+				{ chatId: "42", topic: null, post: null },
+				new Blob(["jpeg-bytes"]),
+				"7",
+			),
 		).toBe("99");
 		const call = api.calls.findLast((c) => c.path === "/bott/sendPhoto");
 		expect(call?.body).toContain("filename=drawing.jpg");
@@ -346,7 +433,7 @@ describe("telegram", () => {
 	});
 
 	it("send quote", async () => {
-		await telegram().channel.send({ chatId: "42", replyTo: null }, "早", "5");
+		await telegram().channel.send({ chatId: "42", topic: null, post: null }, "早", "5");
 		expect(api.bodies("/bott/sendMessage").at(-1)).toMatchObject({
 			reply_parameters: { message_id: 5 },
 		});
@@ -364,9 +451,38 @@ describe("telegram", () => {
 		expect(api.calls.at(-1)).toMatchObject({ path: "/file/bott/photos/1.jpg" });
 	});
 
-	it("approve", async () => {
-		await telegram().channel.approve("-200", "7");
-		expect(api.bodies("/bott/approveChatJoinRequest")).toEqual([{ chat_id: "-200", user_id: 7 }]);
+	it("approve says whether they are in", async () => {
+		const path = "/bott/approveChatJoinRequest";
+		const { channel } = telegram();
+		refusals.set(path, refusal(400, "Bad Request: USER_ALREADY_PARTICIPANT"));
+		expect(await channel.approve("-200", "6")).toBe(true);
+		refusals.set(path, refusal(400, "Bad Request: HIDE_REQUESTER_MISSING"));
+		expect(await channel.approve("-200", "7")).toBe(false);
+		refusals.set(path, refusal(403, "Forbidden: not enough rights"));
+		await expect(channel.approve("-200", "8")).rejects.toThrow("not enough rights");
+		expect(await channel.approve("-200", "9")).toBe(true);
+		expect(api.bodies("/bott/approveChatJoinRequest")).toEqual(
+			["6", "7", "8", "9"].map((id) => ({ chat_id: "-200", user_id: Number(id) })),
+		);
+	});
+
+	it("decline", async () => {
+		await telegram().channel.decline("-200", "7");
+		const path = "/bott/declineChatJoinRequest";
+		refusals.set(path, refusal(400, "Bad Request: HIDE_REQUESTER_MISSING"));
+		await telegram().channel.decline("-200", "8");
+		refusals.set(path, refusal(403, "Forbidden: not enough rights"));
+		await expect(telegram().channel.decline("-200", "9")).rejects.toThrow("not enough rights");
+		expect(api.bodies("/bott/declineChatJoinRequest")).toEqual([
+			{ chat_id: "-200", user_id: 7 },
+			{ chat_id: "-200", user_id: 8 },
+			{ chat_id: "-200", user_id: 9 },
+		]);
+	});
+
+	it("remove", async () => {
+		await telegram().channel.remove("-200", "7");
+		expect(api.bodies("/bott/unbanChatMember")).toEqual([{ chat_id: "-200", user_id: 7 }]);
 	});
 
 	it("reaction", async () => {
@@ -392,7 +508,9 @@ describe("telegram commands", () => {
 				channel: "telegram",
 				senderId: "42",
 				eventId: "10",
-				address: { chatId: "42", replyTo: null },
+				chatId: "42",
+				topic: null,
+				quote: null,
 				name: "status",
 				args: "",
 			},
@@ -400,8 +518,8 @@ describe("telegram commands", () => {
 	});
 
 	it("passes on what follows the command", async () => {
-		const [received] = await receive(typed("/reset  123 "));
-		expect(received).toMatchObject({ kind: "command", name: "reset", args: "123" });
+		const [received] = await receive(typed("/decline  123 "));
+		expect(received).toMatchObject({ kind: "command", name: "decline", args: "123" });
 	});
 
 	it("addressed to this bot in a group, replying to the command", async () => {
@@ -409,7 +527,9 @@ describe("telegram commands", () => {
 		expect(received).toMatchObject({
 			kind: "command",
 			name: "help",
-			address: { chatId: "-100", replyTo: "7" },
+			chatId: "-100",
+			topic: null,
+			quote: "7",
 		});
 	});
 
@@ -434,11 +554,10 @@ describe("telegram commands", () => {
 				{ command: "status", description: "查看模型、作息与待办任务" },
 				{ command: "help", description: "列出可用命令" },
 				{ command: "x", description: "获取 X 登录链接" },
-				{
-					command: "members",
-					description: "查看频道成员与对应的 X，可加名字、TG id 或 X 用户名筛选",
-				},
-				{ command: "reset", description: "清掉一位申请人的审核记录，让ta重新申请：/reset <TG id>" },
+				{ command: "members", description: "查看申请人和成员，可加名字、TG id 或 X 用户名筛选" },
+				{ command: "approve", description: "通过一位申请人：/approve <TG id>" },
+				{ command: "decline", description: "拒绝一位申请人并清掉记录：/decline <TG id>" },
+				{ command: "remove", description: "把一位成员移出频道并清掉记录：/remove <TG id>" },
 			],
 			scope: { type: "chat", chat_id: 42 },
 		});

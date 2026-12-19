@@ -34,7 +34,6 @@ const Picture = v.pipe(v.number(), v.integer(), v.description("Number draw gave 
 export function createDraw({ sql, clock, timezone, generate, show, here }: DrawOptions): Draw {
 	const local = zone(timezone);
 	sql.exec(SCHEMA);
-	sql.exec("DROP TABLE IF EXISTS drawings");
 
 	function kept(id: number) {
 		const [row] = v.parse(

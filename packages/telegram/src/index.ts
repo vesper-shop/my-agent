@@ -1,6 +1,12 @@
 import { ofetch } from "ofetch";
 import { Api, Bot, GrammyError, InputFile, webhookCallback } from "grammy";
-import type { BotFullInfo, Message, MessageEntity, ReactionTypeEmoji } from "grammy/types";
+import type {
+	BotFullInfo,
+	ChatMember,
+	Message,
+	MessageEntity,
+	ReactionTypeEmoji,
+} from "grammy/types";
 import {
 	COMMANDS,
 	type Attachment,
@@ -10,9 +16,21 @@ import {
 	type Command,
 	type InboundText,
 	type OnMessage,
+	type Published,
 	type Reaction,
 	type Unreadable,
-} from "./types";
+} from "@my-agent/channels";
+
+export interface TelegramChannel extends Channel {
+	publish(chatId: string, text: string, image: Blob | null): Promise<Published>;
+	approve(chatId: string, userId: string): Promise<boolean>;
+	decline(chatId: string, userId: string): Promise<void>;
+	remove(chatId: string, userId: string): Promise<void>;
+}
+
+export interface TelegramAdapter extends ChannelAdapter {
+	channel: TelegramChannel;
+}
 
 const EMOJI: Record<Reaction, ReactionTypeEmoji["emoji"]> = {
 	heart: "❤",
@@ -47,6 +65,19 @@ const FRAMED: ["animation" | "video" | "video_note", "animation" | "video"][] = 
 
 const REFUSED = [400, 403, 429];
 
+const GONE = "HIDE_REQUESTER_MISSING";
+
+const INSIDE = "USER_ALREADY_PARTICIPANT";
+
+const answered = (error: Error, what: string) =>
+	error instanceof GrammyError && error.description.includes(what);
+
+const inside = (member: ChatMember) =>
+	member.status === "creator" ||
+	member.status === "administrator" ||
+	member.status === "member" ||
+	(member.status === "restricted" && member.is_member);
+
 const picture = async (image: Blob) =>
 	new InputFile(new Uint8Array(await image.arrayBuffer()), "drawing.jpg");
 
@@ -62,6 +93,13 @@ const folded = (text: string, entities: MessageEntity[]) =>
 
 const isCommand = (name: string): name is Command => Object.hasOwn(COMMANDS, name);
 
+function spot(message: Message): { topic: string | null; thread: string | null } {
+	if (message.is_automatic_forward) return { topic: null, thread: String(message.message_id) };
+	if (!message.message_thread_id) return { topic: null, thread: null };
+	const id = String(message.message_thread_id);
+	return message.is_topic_message ? { topic: id, thread: null } : { topic: null, thread: id };
+}
+
 export interface TelegramConfig {
 	token: string;
 	webhookSecret: string;
@@ -69,20 +107,28 @@ export interface TelegramConfig {
 	owners: string[];
 }
 
-export function createTelegram(config: TelegramConfig): ChannelAdapter {
+export function createTelegram(config: TelegramConfig): TelegramAdapter {
 	const client = { apiRoot: config.apiRoot };
 	const api = new Api(config.token, client);
 
-	const reply = (to: ChannelAddress, quote: string | null) => {
-		const id = quote === null ? to.replyTo : quote;
-		return id === null
-			? {}
-			: { reply_parameters: { message_id: Number(id), allow_sending_without_reply: true } };
+	const place = (to: ChannelAddress, quote: string | null) => {
+		const answered = to.post === null ? quote : to.post;
+		return {
+			...(to.topic === null ? {} : { message_thread_id: Number(to.topic) }),
+			...(answered === null
+				? {}
+				: {
+						reply_parameters: {
+							message_id: Number(answered),
+							allow_sending_without_reply: to.post === null,
+						},
+					}),
+		};
 	};
 
-	const channel: Channel = {
+	const channel: TelegramChannel = {
 		async send(to, text, quote) {
-			const sent = await api.sendMessage(to.chatId, text, reply(to, quote));
+			const sent = await api.sendMessage(to.chatId, text, place(to, quote));
 			return String(sent.message_id);
 		},
 		async publish(chatId, text, image) {
@@ -99,15 +145,16 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				},
 			);
 		},
-		async sticker(to, url) {
-			await api.sendSticker(to.chatId, url, reply(to, null));
+		async sticker(to, url, quote) {
+			await api.sendSticker(to.chatId, url, place(to, quote));
 		},
-		async photo(to, image) {
-			const sent = await api.sendPhoto(to.chatId, await picture(image), reply(to, null));
+		async photo(to, image, quote) {
+			const sent = await api.sendPhoto(to.chatId, await picture(image), place(to, quote));
 			return String(sent.message_id);
 		},
-		async typing(chatId) {
-			await api.sendChatAction(chatId, "typing");
+		async typing(to) {
+			if (to.post !== null) return;
+			await api.sendChatAction(to.chatId, "typing", place(to, null));
 		},
 		async react(chatId, messageId, reaction) {
 			await api.setMessageReaction(chatId, Number(messageId), [
@@ -126,7 +173,22 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 			return new Blob([bytes], { type: "image/jpeg" });
 		},
 		async approve(chatId, userId) {
-			await api.approveChatJoinRequest(chatId, Number(userId));
+			return api.approveChatJoinRequest(chatId, Number(userId)).then(
+				() => true,
+				(error: Error) => {
+					if (answered(error, INSIDE)) return true;
+					if (answered(error, GONE)) return false;
+					throw error;
+				},
+			);
+		},
+		async decline(chatId, userId) {
+			await api.declineChatJoinRequest(chatId, Number(userId)).catch((error: Error) => {
+				if (!answered(error, GONE)) throw error;
+			});
+		},
+		async remove(chatId, userId) {
+			await api.unbanChatMember(chatId, Number(userId));
 		},
 	};
 
@@ -155,9 +217,7 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 	function inbound(
 		updateId: number,
 		message: Message,
-		fields: Pick<InboundText, "kind" | "senderId" | "from" | "addressed" | "direct"> & {
-			replyTo: string | null;
-		},
+		fields: Pick<InboundText, "kind" | "senderId" | "from" | "addressed" | "direct">,
 	): InboundText | null {
 		const text = message.text
 			? folded(message.text, message.entities ? message.entities : [])
@@ -167,21 +227,18 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 		const attached = attachment(message);
 		if (!text && !attached) return null;
 		const parent = message.reply_to_message;
-		const quoted =
-			parent && parent.message_id !== message.message_thread_id ? String(parent.message_id) : null;
-		const { replyTo, ...rest } = fields;
 		return {
-			...rest,
+			...fields,
 			channel: "telegram",
 			eventId: String(updateId),
 			messageId: String(message.message_id),
-			address: { chatId: String(message.chat.id), replyTo },
+			chatId: String(message.chat.id),
+			...spot(message),
 			text,
 			attachment: attached,
-			quoted,
-			thread:
-				message.is_topic_message !== true && message.message_thread_id !== undefined
-					? String(message.message_thread_id)
+			quoted:
+				parent && parent.is_automatic_forward !== true && !("forum_topic_created" in parent)
+					? String(parent.message_id)
 					: null,
 			origin:
 				message.is_automatic_forward === true && message.forward_origin
@@ -197,18 +254,14 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 		message: Message,
 		handle: string | null,
 	): { name: Command; args: string } | null {
-		const entity = message.entities?.[0];
-		if (
-			message.sender_chat ||
-			!config.owners.includes(String(message.from?.id)) ||
-			!message.text ||
-			!entity ||
-			entity.type !== "bot_command" ||
-			entity.offset !== 0
-		)
-			return null;
-		const [name = "", mention] = message.text.slice(1, entity.length).toLowerCase().split("@");
-		if (mention !== undefined && `@${mention}` !== handle) return null;
+		if (message.sender_chat || !message.from || !message.text || !message.entities) return null;
+		if (!config.owners.includes(String(message.from.id))) return null;
+		const [entity] = message.entities;
+		if (!entity || entity.type !== "bot_command" || entity.offset !== 0) return null;
+		const token = message.text.slice(1, entity.length).toLowerCase();
+		const at = token.indexOf("@");
+		if (at !== -1 && token.slice(at) !== handle) return null;
+		const name = at === -1 ? token : token.slice(0, at);
 		return isCommand(name) ? { name, args: message.text.slice(entity.length).trim() } : null;
 	}
 
@@ -224,10 +277,9 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				channel: "telegram",
 				senderId: String(ctx.from.id),
 				eventId: String(ctx.update.update_id),
-				address: {
-					chatId: String(ctx.chat.id),
-					replyTo: direct ? null : String(ctx.message.message_id),
-				},
+				chatId: String(ctx.chat.id),
+				topic: spot(ctx.message).topic,
+				quote: direct ? null : String(ctx.message.message_id),
 				...typed,
 			});
 		});
@@ -238,7 +290,6 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				from: null,
 				addressed: true,
 				direct: true,
-				replyTo: null,
 			});
 			if (said) return onMessage(said);
 		});
@@ -250,7 +301,9 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 			const addressed =
 				post ||
 				message.is_topic_message === true ||
-				(!!parent && (parent.is_automatic_forward === true || parent.from?.id === botInfo.id)) ||
+				(!!parent &&
+					(parent.is_automatic_forward === true ||
+						(!!parent.from && parent.from.id === botInfo.id))) ||
 				ctx
 					.entities(["mention", "text_mention"])
 					.some((e) =>
@@ -263,7 +316,6 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				from: post ? null : chat && chat.title ? chat.title : ctx.from.first_name,
 				addressed,
 				direct: false,
-				replyTo: String(message.message_id),
 			});
 			if (said) return onMessage(said);
 		});
@@ -276,6 +328,19 @@ export function createTelegram(config: TelegramConfig): ChannelAdapter {
 				eventId: String(ctx.update.update_id),
 				chatId: String(chat.id),
 				name: [from.first_name, from.last_name].filter(Boolean).join(" "),
+			});
+		});
+		bot.on("chat_member", (ctx) => {
+			const { chat, old_chat_member, new_chat_member } = ctx.chatMember;
+			const now = inside(new_chat_member);
+			if (now === inside(old_chat_member)) return;
+			return onMessage({
+				kind: "member",
+				channel: "telegram",
+				senderId: String(new_chat_member.user.id),
+				eventId: String(ctx.update.update_id),
+				chatId: String(chat.id),
+				inside: now,
 			});
 		});
 		bot.on("message_reaction", (ctx) => {

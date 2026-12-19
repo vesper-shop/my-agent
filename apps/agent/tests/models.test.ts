@@ -1,3 +1,4 @@
+import * as v from "valibot";
 import type { AssistantMessage, ImageContent } from "@earendil-works/pi-ai";
 import { createModels } from "@earendil-works/pi-ai/models";
 import {
@@ -221,8 +222,6 @@ suite("workersPaint", () => {
 	});
 
 	it("fails without an image", async () => {
-		await expect(workersPaint(async () => ({}))("a cat")).rejects.toThrow(
-			"Image generation returned no image",
-		);
+		await expect(workersPaint(async () => ({}))("a cat")).rejects.toThrow(v.ValiError);
 	});
 });

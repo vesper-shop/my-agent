@@ -208,9 +208,7 @@ export function createPersona(options: PersonaOptions): Persona {
 		return bubbles.length > 1 ? `sent as ${bubbles.length} messages` : "sent";
 	}
 
-	const names = character.profile.map((p) => p.name);
-	const [first, ...rest] = names;
-	const topics: [string, ...string[]] | null = first === undefined ? null : [first, ...rest];
+	const topics = character.profile.map((p) => p.name);
 	let cued: Entry[] = [];
 	const all: Tool[] = [
 		tool(
@@ -262,14 +260,17 @@ export function createPersona(options: PersonaOptions): Persona {
 					return next ? [next, "reflected"] : [s, "already reflected today"];
 				}),
 		),
-		...(topics
+		...(topics.length
 			? [
 					tool(
 						"about_me",
 						"Look up your own particulars you do not keep in mind, one topic at a time. Bring up only what the moment needs.",
 						v.object({ topic: v.picklist(topics) }),
-						async ({ topic }) =>
-							character.profile.find((p) => p.name === topic)?.text ?? "nothing noted",
+						async ({ topic }) => {
+							const found = character.profile.find((p) => p.name === topic);
+							if (!found) throw new Error(`No profile topic ${topic}`);
+							return found.text;
+						},
 					),
 				]
 			: []),
@@ -284,11 +285,20 @@ export function createPersona(options: PersonaOptions): Persona {
 							throw new Error("not now: the user may be in danger; stay with them");
 						if (!resting(engine.view(e, s).alertness))
 							throw new Error(
-								"you are not sleepy. zzz is for sleep, not for ending a turn: when you are done, just stop",
+								"you are not sleepy. zzz is for sleep, not for ending a turn: call done for that",
 							);
 						const { snapshot, until } = engine.sleepFor(s, hours);
 						return [snapshot, `asleep until ${new Date(until).toISOString()}`];
 					}),
+			),
+			ends: true,
+		},
+		{
+			...tool(
+				"done",
+				"End this turn, on its own once all you meant to say and do is done, or right away to stay silent.",
+				v.object({}),
+				async () => "turn ended",
 			),
 			ends: true,
 		},

@@ -1,0 +1,15 @@
+{
+	"name": "@my-agent/telegram",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"dependencies": {
+		"@my-agent/channels": "workspace:*",
+		"@my-agent/core": "workspace:*",
+		"grammy": "1.48.0",
+		"ofetch": "1.5.1"
+	}
+}

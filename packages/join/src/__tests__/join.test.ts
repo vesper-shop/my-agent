@@ -1,17 +1,28 @@
 import { describe, expect, it } from "vite-plus/test";
+import { DAY } from "@my-agent/core";
 import { nodeSql } from "@my-agent/core/testing";
 import type { Notice } from "@my-agent/events";
-import { createJoin, handleOf, notice, NOW, WHY, type Linked } from "../index";
+import { createJoin, handleOf, notice, NOW, ODD, WHY, type Account } from "../index";
 
-function setup(known: Linked[]) {
+interface Known {
+	handle: string;
+	account: Account;
+	odd: number;
+}
+
+function setup(known: Known[]) {
 	const said: string[] = [];
 	const approved: string[] = [];
 	const vetted: string[] = [];
 	const listed: string[] = [];
 	const heard: string[] = [];
 	const told: Notice[] = [];
+	const kicked: string[] = [];
+	const declined: string[] = [];
+	const now = { at: 0 };
 	const refusing = { times: 0 };
 	const blocked = new Set<string>();
+	const gone = new Set<string>();
 	const sql = nodeSql();
 	const join = createJoin({
 		sql,
@@ -32,11 +43,24 @@ function setup(known: Linked[]) {
 				refusing.times -= 1;
 				throw new Error("Telegram is down");
 			}
+			if (gone.has(user)) return false;
 			approved.push(`${chat} ${user}`);
+			return true;
 		},
-		linked: async (handle) => {
-			const found = known.find((k) => k.handle.toLowerCase() === handle.toLowerCase());
-			return found ? found : null;
+		decline: async (chat, user) => {
+			declined.push(`${chat} ${user}`);
+		},
+		remove: async (chat, user) => {
+			kicked.push(`${chat} ${user}`);
+		},
+		account: async (handle) => {
+			const found = known.find((k) => k.handle === handle.toLowerCase());
+			return found ? found.account : null;
+		},
+		decide: async (state) => {
+			const found = known.find((k) => JSON.stringify(state).includes(`"handle":"${k.handle}"`));
+			if (!found) throw new Error("Decided on an unknown account");
+			return { odd: { type: "noul", noul: found.odd } };
 		},
 		vet: async (user, handle) => {
 			vetted.push(`${user} ${handle}`);
@@ -44,13 +68,32 @@ function setup(known: Linked[]) {
 		tell: async (notice) => {
 			told.push(notice);
 		},
-		clock: () => 0,
+		clock: () => now.at,
 	});
 	const lines = () => sql.exec("SELECT 1 FROM join_lines").toArray().length;
-	return { join, said, approved, vetted, listed, heard, told, refusing, blocked, lines };
+	return {
+		join,
+		sql,
+		said,
+		approved,
+		vetted,
+		listed,
+		heard,
+		told,
+		refusing,
+		blocked,
+		gone,
+		lines,
+		kicked,
+		declined,
+		now,
+	};
 }
 
-const ALICE = { id: "10", handle: "Alice" };
+const quiet = { bio: null, posts: [], follows: [] };
+const ALICE: Known = { handle: "alice", account: { followed: true, ...quiet }, odd: 1 };
+const BOB: Known = { handle: "bob", account: { followed: false, ...quiet }, odd: ODD - 0.1 };
+const CAROL: Known = { handle: "carol", account: { followed: false, ...quiet }, odd: ODD };
 
 describe("join", () => {
 	it("handle", () => {
@@ -106,7 +149,7 @@ describe("join", () => {
 		await join.reply("1", "@alice");
 		refusing.times = 1;
 		await expect(join.check("1", "alice")).rejects.toThrow("Telegram is down");
-		expect(listed).toEqual(["已通过｜A（1） x.com/Alice"]);
+		expect(listed).toEqual(["已通过｜A（1） x.com/alice"]);
 		await join.failed("1");
 		await join.check("1", "alice");
 		expect(approved).toEqual(["-100 1"]);
@@ -236,6 +279,58 @@ describe("join", () => {
 		expect(said).toHaveLength(3);
 	});
 
+	it("expire", async () => {
+		const { join, sql, declined, now } = setup([]);
+		for (const user of ["1", "2", "3"]) await join.request({ user, chat: "-200", name: user });
+		now.at = DAY - 1;
+		await join.reply("2", "在的");
+		await join.reply("3", "@alice");
+		now.at = DAY;
+		await join.expire();
+		expect(declined).toEqual(["-200 1"]);
+		expect(join.list("")).toBe("问话中｜2（2）\n核对中｜3（3） x.com/alice");
+		expect(sql.exec("SELECT DISTINCT user FROM join_lines ORDER BY user").toArray()).toEqual([
+			{ user: "2" },
+			{ user: "3" },
+		]);
+		await join.request({ user: "1", chat: "-200", name: "1" });
+		expect(join.list("1")).toBe("问话中｜1（1）");
+	});
+
+	it("an approval finds the request withdrawn", async () => {
+		const { join, gone, said, lines } = setup([ALICE]);
+		await join.request({ user: "1", chat: "-100", name: "A" });
+		await join.request({ user: "2", chat: "-100", name: "B" });
+		gone.add("1").add("2");
+		await join.reply("1", "@alice");
+		await join.check("1", "alice");
+		expect(await join.approve("2")).toBe(
+			"B（2） 的申请已经不在了，撤回了或在 Telegram 里处理过，记录已清掉。",
+		);
+		expect(join.list("")).toBe("还没有人申请加入。");
+		expect(said.filter((s) => s.endsWith(NOW.welcome))).toEqual([]);
+		expect(lines()).toBe(0);
+	});
+
+	it("follows who is in the channel", async () => {
+		const { join, sql, lines } = setup([ALICE]);
+		await join.request({ user: "1", chat: "-100", name: "A" });
+		await join.reply("1", "@alice");
+		await join.check("1", "alice");
+		await join.request({ user: "2", chat: "-100", name: "B" });
+		await join.reply("2", "@Alice");
+		await join.request({ user: "3", chat: "-100", name: "C" });
+		join.changed("2", true);
+		join.changed("3", true);
+		join.changed("9", true);
+		expect(join.list("")).toBe("已通过｜A（1） x.com/alice\n已通过｜B（2）\n已通过｜C（3）");
+		expect(lines()).toBe(0);
+		join.changed("1", false);
+		join.changed("2", true);
+		expect(join.list("")).toBe("已通过｜B（2）\n已通过｜C（3）");
+		expect(sql.exec("SELECT user FROM joins WHERE user = '9'").toArray()).toEqual([]);
+	});
+
 	it("list", async () => {
 		const { join } = setup([ALICE]);
 		expect(join.list("")).toBe("还没有人申请加入。");
@@ -243,27 +338,71 @@ describe("join", () => {
 		await join.reply("1", "@alice");
 		await join.check("1", "alice");
 		await join.request({ user: "2", chat: "-100", name: "B" });
-		expect(join.list("")).toBe("问话中｜B（2）\n已通过｜A（1） x.com/Alice");
-		expect(join.list(" alice ")).toBe("已通过｜A（1） x.com/Alice");
+		expect(join.list("")).toBe("问话中｜B（2）\n已通过｜A（1） x.com/alice");
+		expect(join.list(" alice ")).toBe("已通过｜A（1） x.com/alice");
 		expect(join.list("2")).toBe("问话中｜B（2）");
 		expect(join.list("Bob")).toBe("没有和「Bob」对得上的人。");
 	});
 
-	it("reset lets a held applicant start over, but keeps members", async () => {
-		const { join, said, lines } = setup([ALICE]);
+	it("approve and decline", async () => {
+		const { join, said, approved, declined } = setup([ALICE, CAROL]);
 		await join.request({ user: "1", chat: "-100", name: "A" });
 		for (const text of ["你好", "嗯", "就是我"]) await join.reply("1", text);
-		expect(join.reset("1")).toBe(
-			"已清掉 A（1） 的审核记录。ta的申请如果还挂着，先在 Telegram 里拒绝，ta再点链接就会重新审核。",
+		expect(await join.approve("1")).toBe("已通过 A（1）。");
+		expect(approved).toEqual(["-100 1"]);
+		expect(said.at(-1)).toBe(`1 ${NOW.welcome}`);
+		expect(await join.approve("1")).toBe(
+			"TG id「1」没有在等审核的申请，/members 里能看到每个人的 id。",
 		);
+		await join.request({ user: "2", chat: "-100", name: "B" });
+		expect(await join.decline("2")).toBe("已拒绝 B（2） 的申请并清掉记录，ta再申请会重新审核。");
+		expect(declined).toEqual(["-100 2"]);
+		await join.request({ user: "2", chat: "-100", name: "B" });
+		expect(said.at(-1)).toBe(`2 ${NOW.open}`);
+		await join.request({ user: "3", chat: "-100", name: "C" });
+		await join.reply("3", "@carol");
+		expect(await join.approve("3")).toBe("C（3） x.com/carol 正在核对 X 账号，等结果出来再处理。");
+		await join.request({ user: "4", chat: "-100", name: "D" });
+		await join.reply("4", "@alice");
+		await join.check("4", "alice");
+		await join.request({ user: "5", chat: "-100", name: "E" });
+		await join.reply("5", "@alice");
+		await join.check("5", "alice");
+		expect(await join.approve("5")).toBe(
+			"E（5） x.com/alice 的 X 账号已经登记给别的成员了，先移出那位或拒绝ta。",
+		);
+	});
+
+	it("someone they do not follow gets in unless the account is odd", async () => {
+		const { join, approved, said, told } = setup([CAROL, BOB]);
+		await join.request({ user: "1", chat: "-100", name: "C" });
+		await join.reply("1", "@carol");
+		await join.check("1", "carol");
+		expect(said.at(-1)).toBe(`1 ${NOW.held}`);
+		expect(told.map((t) => t.text)).toEqual([
+			notice({ user: "1", name: "C", handle: "carol" }, WHY.odd),
+		]);
+		await join.request({ user: "2", chat: "-100", name: "B" });
+		await join.reply("2", "@bob");
+		await join.check("2", "bob");
+		expect(approved).toEqual(["-100 2"]);
+	});
+
+	it("remove", async () => {
+		const { join, kicked, said } = setup([ALICE]);
+		await join.request({ user: "1", chat: "-100", name: "A" });
+		expect(await join.remove("1")).toBe(
+			"TG id「1」不是频道成员，/members 里能看到成员和他们的 id。",
+		);
+		await join.reply("1", "@alice");
+		await join.check("1", "alice");
+		expect(await join.remove("1")).toBe(
+			"已把 A（1） x.com/alice 移出频道并清掉记录，ta再申请会重新审核。",
+		);
+		expect(kicked).toEqual(["-100 1"]);
 		expect(join.list("")).toBe("还没有人申请加入。");
 		await join.request({ user: "1", chat: "-100", name: "A" });
 		expect(said.at(-1)).toBe(`1 ${NOW.open}`);
-		await join.reply("1", "@alice");
-		await join.check("1", "alice");
-		expect(join.reset("1")).toBe("A（1） x.com/Alice 已经是成员了，不用重置。");
-		expect(join.reset("9")).toBe("没找到 TG id「9」的申请记录，id 可以在 /members 里看到。");
-		expect(lines()).toBe(0);
 	});
 
 	it("ignores strangers", async () => {
