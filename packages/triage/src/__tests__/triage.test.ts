@@ -157,6 +157,7 @@ describe("triage", () => {
 		const triage = setup(null);
 		expect(await triage.mail(mail({}))).toBeNull();
 		expect(await triage.posts([post("1")], [])).toEqual([]);
+		expect(await triage.news([], [])).toEqual([]);
 	});
 
 	it("shared post", async () => {

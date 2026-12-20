@@ -1,10 +1,14 @@
 import type { Channel, ChannelAdapter, ChannelName } from "@my-agent/channels";
+import { createDiscord, type DiscordAdapter } from "@my-agent/discord";
 import { createFeishu } from "@my-agent/feishu";
 import { createTelegram, type TelegramAdapter, type TelegramChannel } from "@my-agent/telegram";
 import { env } from "void/env";
 
 let telegramAdapter: TelegramAdapter | null = null;
 let feishuAdapter: ChannelAdapter | null = null;
+let discordAdapter: DiscordAdapter | null = null;
+
+export type Hooked = Exclude<ChannelName, "discord">;
 
 function telegramOf() {
 	if (!telegramAdapter && env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_WEBHOOK_SECRET)
@@ -31,11 +35,23 @@ function feishuOf() {
 	return feishuAdapter;
 }
 
-export const adapter = (name: ChannelName): ChannelAdapter | null =>
+function discordOf() {
+	if (!discordAdapter && env.DISCORD_BOT_TOKEN)
+		discordAdapter = createDiscord({ token: env.DISCORD_BOT_TOKEN, apiBase: env.DISCORD_API_BASE });
+	return discordAdapter;
+}
+
+export function discord(): DiscordAdapter {
+	const configured = discordOf();
+	if (!configured) throw new Error("discord channel is not configured");
+	return configured;
+}
+
+export const adapter = (name: Hooked): ChannelAdapter | null =>
 	name === "telegram" ? telegramOf() : feishuOf();
 
 export function channel(name: ChannelName): Channel {
-	const configured = adapter(name);
+	const configured = name === "discord" ? discordOf() : adapter(name);
 	if (!configured) throw new Error(`${name} channel is not configured`);
 	return configured.channel;
 }

@@ -3,7 +3,8 @@ import type {
 	InboundCommand,
 	InboundJoin,
 	InboundMember,
-	InboundMessage,
+	InboundReaction,
+	InboundText,
 } from "@my-agent/channels";
 
 const receive = vi.fn();
@@ -15,20 +16,39 @@ const xLogin = vi.fn(
 );
 const members = vi.fn(async (_query: string) => "已通过｜A（1）");
 const decline = vi.fn(async (user: string) => `已拒绝 ${user}`);
-const get = vi.fn(() => ({ receive, admit, knock, members, decline, status, xLogin }));
+const approve = vi.fn(async (user: string) => `已通过 ${user}`);
+const remove = vi.fn(async (user: string) => `已移出 ${user}`);
+const get = vi.fn(() => ({
+	receive,
+	admit,
+	knock,
+	members,
+	approve,
+	decline,
+	remove,
+	status,
+	xLogin,
+}));
 const ORIGIN = "https://agent.example";
 const send = vi.fn();
 
 vi.mock("cloudflare:workers", () => ({ waitUntil: (work: Promise<void>) => work }));
 vi.mock("void/env", () => ({
-	env: { OWNERS: { "telegram:42": "me", "telegram:-100": "group" } },
+	env: {
+		OWNERS: {
+			"telegram:42": "me",
+			"telegram:-100": "group",
+			"discord:500": "me",
+			"discord:600": "group",
+		},
+	},
 }));
 vi.mock("#durable/companion", () => ({ Companion: { get } }));
 vi.mock("#channels", () => ({ channel: () => ({ send }) }));
 
-const { deliver } = await import("#ingress");
+const { deliver, receive: hear } = await import("#ingress");
 
-const message = (senderId: string, chatId = senderId, addressed = true): InboundMessage => ({
+const message = (senderId: string, chatId = senderId, addressed = true): InboundText => ({
 	kind: "text",
 	channel: "telegram",
 	senderId,
@@ -110,6 +130,22 @@ describe("deliver", () => {
 		expect(admit).toHaveBeenCalledTimes(1);
 	});
 
+	it("Discord messages from the gateway", async () => {
+		const said = (senderId: string, chatId: string, addressed: boolean): InboundText => ({
+			...message(senderId, chatId, addressed),
+			channel: "discord",
+			direct: false,
+			from: "小明",
+		});
+		await hear(said("500", "dm1", true));
+		expect(receive).toHaveBeenLastCalledWith({ ...said("500", "dm1", true), from: null });
+		await hear(said("7", "600", false));
+		await hear(said("500", "700", false));
+		await hear({ ...said("7", "dm2", true), direct: true });
+		expect(get.mock.calls).toEqual([["me"], ["group"]]);
+		expect(knock).not.toHaveBeenCalled();
+	});
+
 	const command = (name: InboundCommand["name"], senderId = "42", args = ""): InboundCommand => ({
 		kind: "command",
 		channel: "telegram",
@@ -149,10 +185,37 @@ describe("deliver", () => {
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已通过｜A（1）"));
 	});
 
-	it("answers /decline with the user it names", async () => {
+	it("answers /approve, /decline and /remove with the user each names", async () => {
+		await deliver(command("approve", "42", "76"), ORIGIN);
+		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已通过 76"));
 		await deliver(command("decline", "42", "77"), ORIGIN);
-		expect(decline).toHaveBeenCalledWith("77");
 		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已拒绝 77"));
+		await deliver(command("remove", "42", "78"), ORIGIN);
+		await vi.waitFor(() => expect(send.mock.lastCall?.[1]).toBe("已移出 78"));
+		expect([approve, decline, remove].map((answer) => answer.mock.lastCall)).toEqual([
+			["76"],
+			["77"],
+			["78"],
+		]);
+	});
+
+	it("reactions go to whoever reacted", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const reaction = (senderId: string): InboundReaction => ({
+			kind: "reaction",
+			channel: "telegram",
+			senderId,
+			eventId: "1",
+			messageId: "5",
+			chatId: "-100",
+			emoji: "❤",
+			sentAt: 0,
+		});
+		await hear(reaction("42"));
+		expect(receive).toHaveBeenCalledWith(reaction("42"));
+		await hear(reaction("7"));
+		expect(get).toHaveBeenCalledTimes(1);
+		expect(warn).toHaveBeenCalledWith("Ignored message from a sender not in OWNERS", "telegram:7");
 	});
 
 	it("drops commands from a sender not in OWNERS", async () => {

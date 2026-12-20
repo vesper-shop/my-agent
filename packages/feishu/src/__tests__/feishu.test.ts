@@ -1,3 +1,4 @@
+import { createCipheriv, createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 import { createFeishu, decryptFeishu, feishuSignature, readFeishu } from "..";
 import { serveApi, type Api } from "@my-agent/core/testing";
@@ -132,6 +133,55 @@ describe("feishu", () => {
 				text: "周末\n@柒夜 看这个 链接",
 				attachment: { kind: "image", ref: expect.stringMatching(/\/img_1$/) },
 			},
+		});
+	});
+
+	it("encrypted events need the key and a signature", async () => {
+		const key = createHash("sha256").update("ek").digest();
+		const iv = Buffer.alloc(16, 1);
+		const cipher = createCipheriv("aes-256-cbc", key, iv);
+		const sealed = Buffer.concat([iv, cipher.update(JSON.stringify(event)), cipher.final()]);
+		const body = JSON.stringify({ encrypt: sealed.toString("base64") });
+		const request = (headers: Record<string, string>) =>
+			new Request("https://x/webhooks/feishu", { method: "POST", body, headers });
+		const signature = await feishuSignature("1", "n", "ek", body);
+		const signed = {
+			"x-lark-request-timestamp": "1",
+			"x-lark-request-nonce": "n",
+			"x-lark-signature": signature,
+		};
+		const keyed = { verificationToken: "vt", encryptKey: "ek" };
+		expect(await readFeishu(request(signed), keyed)).toMatchObject({
+			message: { text: "在吗" },
+		});
+		expect(await readFeishu(request({}), keyed)).toBeNull();
+		expect(await readFeishu(request(signed), { ...keyed, encryptKey: null })).toBeNull();
+	});
+
+	it("a challenge with the wrong token", async () => {
+		const request = new Request("https://x/webhooks/feishu", {
+			method: "POST",
+			body: JSON.stringify({ type: "url_verification", challenge: "c", token: "bad" }),
+		});
+		expect(await readFeishu(request, { verificationToken: "vt", encryptKey: null })).toBeNull();
+	});
+
+	it("ignores other events and group chats", async () => {
+		const read = (body: object) =>
+			readFeishu(
+				new Request("https://x/webhooks/feishu", { method: "POST", body: JSON.stringify(body) }),
+				{ verificationToken: "vt", encryptKey: null },
+			);
+		expect(
+			await read({ ...event, header: { ...event.header, event_type: "im.chat.updated_v1" } }),
+		).toEqual({ kind: "ignored" });
+		expect(await received({ chat_type: "group" })).toEqual({ kind: "ignored" });
+	});
+
+	it("post without a picture", async () => {
+		const content = JSON.stringify({ title: "", content: [[{ tag: "text", text: "晚安" }]] });
+		expect(await received({ message_type: "post", content })).toMatchObject({
+			message: { text: "晚安", attachment: null },
 		});
 	});
 
@@ -291,6 +341,9 @@ describe("feishu channel", () => {
 		const challenge = await post({ type: "url_verification", challenge: "c-1", token: "vt" });
 		expect(await challenge.json()).toEqual({ challenge: "c-1" });
 		expect((await post(event)).status).toBe(200);
+		const other = { ...event, header: { ...event.header, event_type: "im.chat.updated_v1" } };
+		expect((await post(other)).status).toBe(200);
 		expect(received).toEqual(["ev1"]);
+		await feishu().channel.typing({ chatId: "oc_1", topic: null, post: null });
 	});
 });

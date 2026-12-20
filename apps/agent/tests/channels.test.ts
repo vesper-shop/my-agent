@@ -1,4 +1,5 @@
 import type { Channel } from "@my-agent/channels";
+import type { DiscordAdapter, DiscordConfig } from "@my-agent/discord";
 import type { FeishuConfig } from "@my-agent/feishu";
 import type { TelegramAdapter, TelegramConfig } from "@my-agent/telegram";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 const state = vi.hoisted(() => {
 	const telegram: TelegramConfig[] = [];
 	const feishu: FeishuConfig[] = [];
+	const discord: DiscordConfig[] = [];
 	const published: { chatId: string; text: string; image: Blob | null }[] = [];
 	return {
 		env: {
@@ -18,9 +20,12 @@ const state = vi.hoisted(() => {
 			FEISHU_VERIFICATION_TOKEN: "verify",
 			FEISHU_ENCRYPT_KEY: "",
 			FEISHU_API_BASE: "https://feishu.test",
+			DISCORD_BOT_TOKEN: "discord-bot",
+			DISCORD_API_BASE: "https://discord.test",
 		},
 		telegram,
 		feishu,
+		discord,
 		published,
 		webhooks: 0,
 	};
@@ -68,7 +73,18 @@ function fakeAdapter(): TelegramAdapter {
 	};
 }
 
+const discordAdapter: DiscordAdapter = {
+	channel: fake,
+	gateway: () => ({ keep: async () => {} }),
+};
+
 vi.mock("void/env", () => ({ env: state.env }));
+vi.mock("@my-agent/discord", () => ({
+	createDiscord: (config: DiscordConfig) => {
+		state.discord.push(config);
+		return discordAdapter;
+	},
+}));
 vi.mock("#ingress", () => ({ deliver: async () => {} }));
 vi.mock("@my-agent/telegram", () => ({
 	createTelegram: (config: TelegramConfig) => {
@@ -89,6 +105,7 @@ beforeEach(() => {
 	vi.resetModules();
 	state.telegram.length = 0;
 	state.feishu.length = 0;
+	state.discord.length = 0;
 	state.published.length = 0;
 	state.webhooks = 0;
 });
@@ -115,6 +132,10 @@ describe("channels", () => {
 				apiBase: "https://feishu.test",
 			},
 		]);
+		const { discord } = await import("#channels");
+		expect(discord()).toBe(discordAdapter);
+		expect(channel("discord")).toBe(fake);
+		expect(state.discord).toEqual([{ token: "discord-bot", apiBase: "https://discord.test" }]);
 		const image = new Blob(["png"]);
 		await telegramChannel("@diary").post("hello", image);
 		expect(state.published).toEqual([{ chatId: "@diary", text: "hello", image }]);
@@ -124,14 +145,20 @@ describe("channels", () => {
 		state.env.TELEGRAM_BOT_TOKEN = "";
 		state.env.FEISHU_ENCRYPT_KEY = "key";
 		state.env.FEISHU_APP_ID = "";
-		const { adapter, channel } = await import("#channels");
+		const { adapter, channel, telegram } = await import("#channels");
 		expect(adapter("telegram")).toBeNull();
+		expect(() => telegram()).toThrow("telegram channel is not configured");
 		expect(() => channel("feishu")).toThrow("feishu channel is not configured");
 		state.env.FEISHU_APP_ID = "app";
 		expect(adapter("feishu")).not.toBeNull();
 		expect(state.feishu).toEqual([expect.objectContaining({ encryptKey: "key" })]);
 		state.env.TELEGRAM_BOT_TOKEN = "bot";
 		state.env.FEISHU_ENCRYPT_KEY = "";
+		state.env.DISCORD_BOT_TOKEN = "";
+		const { discord } = await import("#channels");
+		expect(() => discord()).toThrow("discord channel is not configured");
+		expect(() => channel("discord")).toThrow("discord channel is not configured");
+		state.env.DISCORD_BOT_TOKEN = "discord-bot";
 	});
 });
 

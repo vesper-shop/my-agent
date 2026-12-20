@@ -313,6 +313,31 @@ describe("x account", () => {
 		});
 	});
 
+	it("no posts of their own, and an owner who does not follow them", async () => {
+		lists({
+			"/2/profile/Ann/following null": { results: [], cursor: { bottom: null } },
+			"/2/profile/Ann/statuses null": { results: [post("retweeted", "dev")] },
+			"/2/profile/me/following null": { results: [user("bob", null)], cursor: { bottom: "c1" } },
+			"/2/profile/me/following c1": { results: [user("eve", null)], cursor: { bottom: "c1" } },
+		});
+		expect(await createX().account("me", "Ann")).toEqual({
+			followed: false,
+			bio: null,
+			posts: [],
+			follows: [],
+		});
+	});
+
+	it("a broken service is not a missing account", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("fetch", async () => Response.json({}, { status: 500 }));
+		const found = createX().account("me", "Ann");
+		const failed = expect(found).rejects.toThrow("500");
+		await vi.runAllTimersAsync();
+		await failed;
+		vi.useRealTimers();
+	});
+
 	it("an account that is not there", async () => {
 		vi.useFakeTimers();
 		lists({});

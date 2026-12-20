@@ -7,9 +7,11 @@
 ```text
 apps/agent/                  # Void app on a Worker: wiring only
 ├── routes/                  # /health, /webhooks/{telegram,feishu}, /x/callback
+├── crons/discord.ts         # Every minute: keep the Discord gateway open
 ├── email/inbox.ts           # Mail → principal → Companion
 ├── durable-objects/
-│   └── companion.ts         # One Companion per principal: modules, jobs, the turn
+│   ├── companion.ts         # One Companion per principal: modules, jobs, the turn
+│   └── discord.ts           # Holds Discord's Gateway socket; messages → ingress
 └── src/
     ├── ingress.ts           # Message → principal → Companion; owner commands; join requests
     ├── channels.ts      # One adapter per configured channel
@@ -26,6 +28,7 @@ packages/
 ├── channels/      # What every chat platform shares: Channel, ChannelAddress, inbound messages
 ├── telegram/      # Bot API: updates in, messages out, channel posts and join requests (docs/TELEGRAM.md)
 ├── feishu/        # Feishu: verify, decrypt, parse, send
+├── discord/       # Gateway in, REST out (docs/DISCORD.md)
 ├── x/             # X API v2: OAuth 2.0 session and posting
 ├── social/        # Her posts on X and the channel, and the publish gate
 ├── join/          # Who joins the channel: ask for an X handle, check it, approve
@@ -77,9 +80,10 @@ Every input takes one path: event → `events` → `turn` → tools.
 
 ## Channels
 
-- `{ chatId, topic, post }` is where a message goes, `quote` what it answers. Telegram's mapping: [TELEGRAM.md](TELEGRAM.md).
+- `{ chatId, topic, post }` is where a message goes, `quote` what it answers. Telegram's mapping: [TELEGRAM.md](TELEGRAM.md); Discord's: [DISCORD.md](DISCORD.md).
 - `conversation` keeps each message's chat, topic and thread, and posts per chat.
-- Telegram: a group in `OWNERS` is its own relationship; elsewhere only an owner's addressed messages count; bots are dropped. Feishu: direct chats only. In groups the owner reads as `ta：…`, others by name.
+- Telegram and Discord: a group or channel in `OWNERS` is its own relationship; elsewhere only an owner's addressed messages count; bots are dropped. Feishu: direct chats only. In groups the owner reads as `ta：…`, others by name.
+- Telegram and Feishu push to `/webhooks/*`. Discord has no webhook for messages, so the `Discord` object keeps a Gateway socket open and hands what it hears to ingress; a cron reopens it within a minute after a deploy.
 - Images read as `（发来一张图片：…）`, stickers as their emoji plus what `look` sees (cached by `file_unique_id`, a JPEG ≤ 1024 px from `IMAGES`). Voice and files read as unhearable, spoilers as `<spoiler>…</spoiler>`.
 - Owner commands (`COMMANDS`) from a Telegram user in `OWNERS` are answered by ingress at once, outside the queue, the model and the transcript; anyone else's `/…` is an ordinary message. `/status` reads the gateway's last `cf-aig-*` headers and each meter's windows.
 
@@ -98,10 +102,10 @@ A join request to her channel (`social.json`) goes to its principal's Companion,
 
 ## Storage
 
-One SQLite per Companion: events, mails, chat ids, channel joins, the persona snapshot, memos, diaries, tasks, agenda, life, moments. Pi owns the transcript.
+One SQLite per Companion: events, mails, chat ids, channel joins, the persona snapshot, memos, diaries, tasks, agenda, life, moments. Pi owns the transcript. The `Discord` object stores only the Gateway session.
 
 ## Testing
 
 - `pnpm test`: unit tests; Pi extensions run in a real `Harness` with a faux model.
-- `pnpm test:e2e`: real `vp dev` against mocks of Telegram, Feishu, the model and Nowledge Mem. `ANALYTICS_SQL` only runs remotely, so it needs a Cloudflare login and stays out of CI.
+- `pnpm test:e2e`: real `vp dev` against mocks of Telegram, Feishu, Discord (REST and Gateway), the model and Nowledge Mem; Discord connects when the test triggers the cron. `ANALYTICS_SQL` only runs remotely, so it needs a Cloudflare login and stays out of CI.
 - `pnpm bench`: crowd-enVENT appraisal benchmark (PERSONA.md).

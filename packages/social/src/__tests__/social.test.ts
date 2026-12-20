@@ -56,7 +56,7 @@ function setup(decide: Decide | null, refuse: string | null) {
 			name: "@yiming1234",
 			post: async (text, image) => {
 				calls.push(`channel ${text}${image === null ? "" : ` [${await image.text()}]`}`);
-				return { id: "31", refused: null };
+				return refuse === null ? { id: "31", refused: null } : { id: null, refused: refuse };
 			},
 		},
 		place: () => place,
@@ -141,6 +141,26 @@ describe("social", () => {
 		expect(social.open()).toEqual([]);
 		tick(25 * HOUR);
 		expect(social.open()).toHaveLength(2);
+	});
+
+	it("without X or a channel there is nothing to post to", () => {
+		const social = createSocial({
+			sql: nodeSql(),
+			decide: null,
+			answering: () => false,
+			them: async () => [],
+			clock: () => 0,
+			timezone: "Asia/Shanghai",
+			self: "柒夜",
+			x: null,
+			channel: null,
+			place: () => "direct",
+			picture: () => null,
+		});
+		expect(social.prompt).toBeNull();
+		expect(social.tools).toEqual([]);
+		expect(social.open()).toEqual([]);
+		expect(social.mine("1")).toBe(false);
 	});
 
 	it("refuses links, punditry and length", async () => {
@@ -250,6 +270,17 @@ describe("refused", () => {
 		expect(await tweet("好可爱")).toContain("turned it down (You have been blocked)");
 		expect(social.open()).toHaveLength(2);
 		expect(calls).toHaveLength(1);
+	});
+
+	it("the channel too: held by review, or refused by Telegram", async () => {
+		const held = setup(judge({ ai: 0.6 }, []), null);
+		expect(await held.run("channel_post", { text: "今天的云好低" })).toContain("AI wrote it");
+		expect(held.calls).toEqual([]);
+		const refused = setup(judge({}, []), "Forbidden: bot is not a member");
+		expect(await refused.run("channel_post", { text: "今天的云好低" })).toContain(
+			"turned it down (Forbidden: bot is not a member)",
+		);
+		expect(refused.social.open()).toHaveLength(2);
 	});
 });
 

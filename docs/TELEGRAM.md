@@ -37,3 +37,9 @@ So `topic` becomes `message_thread_id`, and `post` the reply in place of `quote`
 - `approveChatJoinRequest` and `declineChatJoinRequest` answer a `chat_join_request`. A request already handled or withdrawn gives `HIDE_REQUESTER_MISSING`; approving someone already in gives `USER_ALREADY_PARTICIPANT`.
 - `chat_member` reports every membership change, ours and the owner's in Telegram alike, when the bot is admin and the update is in `allowed_updates`. In is `creator`, `administrator`, `member`, or `restricted` with `is_member`.
 - `unbanChatMember` without `only_if_banned` removes a member without a ban.
+
+## References
+
+- [Bot API](https://core.telegram.org/bots/api): every method and type above, `Update`, `Message`, `MessageEntity`, `ReplyParameters`.
+- [Webhooks](https://core.telegram.org/bots/webhooks) and `setWebhook`'s `secret_token`, checked as `X-Telegram-Bot-Api-Secret-Token`.
+- [grammY](https://grammy.dev): the `Api` client and the bundled Bot API types.

@@ -1,6 +1,6 @@
 # my-agent
 
-An emotional companion, 柒夜 / Vesper, living on Cloudflare Workers. She talks over Telegram and Feishu, reads your forwarded mail, scrolls X and the AI news when she is curious, looks back at old diaries, and keeps each relationship in its own Durable Object.
+An emotional companion, 柒夜 / Vesper, living on Cloudflare Workers. She talks over Telegram, Feishu and Discord, reads your forwarded mail, scrolls X and the AI news when she is curious, looks back at old diaries, and keeps each relationship in its own Durable Object.
 
 ![Every input becomes an event in one queue; a single turn reads them all](docs/design.svg)
 

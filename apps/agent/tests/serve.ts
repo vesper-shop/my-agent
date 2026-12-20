@@ -11,9 +11,10 @@ export interface Answer {
 export async function serve(answer: () => Answer) {
 	const seen: { path: string; authorization: string; body: string }[] = [];
 	const server = createServer((req, res) => {
-		let raw = "";
-		req.on("data", (chunk: Buffer) => (raw += chunk.toString()));
+		const chunks: Buffer[] = [];
+		req.on("data", (chunk: Buffer) => chunks.push(chunk));
 		req.on("end", () => {
+			const raw = Buffer.concat(chunks).toString();
 			const { authorization = "" } = req.headers;
 			seen.push({ path: `${req.url}`, authorization, body: raw });
 			const streaming = raw.includes('"stream":true');

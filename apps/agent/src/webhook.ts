@@ -1,8 +1,7 @@
-import type { ChannelName } from "@my-agent/channels";
-import { adapter } from "#channels";
+import { adapter, type Hooked } from "#channels";
 import { deliver } from "#ingress";
 
-export function webhook(name: ChannelName) {
+export function webhook(name: Hooked) {
 	let handle: ((request: Request) => Promise<Response>) | null = null;
 	let origin = "";
 	return async (request: Request): Promise<Response> => {

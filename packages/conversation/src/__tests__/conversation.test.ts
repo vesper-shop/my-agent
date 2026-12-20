@@ -260,4 +260,24 @@ describe("conversation", () => {
 		expect(sql.exec("SELECT count(*) AS n FROM chats").toArray()).toEqual([{ n: 2 }]);
 		expect(conversation.where(null)).toEqual({ direct: true, comment: false });
 	});
+
+	it("lets Discord into a chats table made before it", () => {
+		const sql = nodeSql();
+		sql.exec(`CREATE TABLE chats (
+			key TEXT PRIMARY KEY,
+			channel TEXT NOT NULL CHECK (channel IN ('telegram', 'feishu')),
+			chat_id TEXT NOT NULL,
+			direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
+			at INTEGER NOT NULL
+		)`);
+		sql.exec("INSERT INTO chats VALUES ('telegram:42', 'telegram', '42', 1, 5)");
+		const { conversation } = setup(sql);
+		conversation.receive(text({ channel: "discord", chatId: "900" }), null, []);
+		expect(sql.exec("SELECT key, at FROM chats ORDER BY key").toArray()).toEqual([
+			{ key: "discord:900", at: 0 },
+			{ key: "telegram:42", at: 5 },
+		]);
+		setup(sql);
+		expect(sql.exec("SELECT count(*) AS n FROM chats").toArray()).toEqual([{ n: 2 }]);
+	});
 });

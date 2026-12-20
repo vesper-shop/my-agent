@@ -85,6 +85,23 @@ describe("his", () => {
 		expect(quiet.brief()).not.toContain("记下");
 	});
 
+	it("lists both kinds, past ones too, and stops at thirty", async () => {
+		const { agenda, tool, set } = setup(null);
+		await tool("follow_up").execute({ what: "感冒了" });
+		await tool("track").execute({ what: "CW2", at: new Date(START + 2 * HOUR).toISOString() });
+		expect(await tool("list_agenda").execute({})).toBe(
+			"[1] 惦记着：感冒了\n[2] 2026年12月1日星期二 10:00（还有 2 小时）：CW2",
+		);
+		set(START + 3 * HOUR);
+		expect(await tool("list_agenda").execute({})).toContain("（已经过了）：CW2");
+		for (let i = 0; i < 28; i++) await tool("follow_up").execute({ what: `事${i}` });
+		await expect(tool("follow_up").execute({ what: "再一件" })).rejects.toThrow(
+			"At most 30 tracked things",
+		);
+		await agenda.weigh("没有 Jev 时什么也不判断");
+		expect(agenda.brief()).not.toContain("记下");
+	});
+
 	it("follows up a day later", async () => {
 		const { agenda, tool, woken, set } = setup(null);
 		await tool("follow_up").execute({ what: "和室友吵架了" });

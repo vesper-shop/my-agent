@@ -1,6 +1,14 @@
 import { waitUntil } from "cloudflare:workers";
 import { env } from "void/env";
-import { COMMANDS, type Command, type InboundCommand, type Inbound } from "@my-agent/channels";
+import {
+	COMMANDS,
+	type Command,
+	type Inbound,
+	type InboundCommand,
+	type InboundJoin,
+	type InboundMember,
+	type InboundMessage,
+} from "@my-agent/channels";
 import { channel } from "#channels";
 import socialConfig from "#companion/social.json";
 import { Companion } from "#durable/companion";
@@ -34,12 +42,15 @@ async function answer(principal: string, command: InboundCommand, origin: string
 }
 
 export async function deliver(message: Inbound, origin: string): Promise<void> {
+	if (message.kind !== "command") return receive(message);
+	const owner = env.OWNERS[`${message.channel}:${message.senderId}`];
+	if (owner) waitUntil(answer(owner, message, origin));
+}
+
+export async function receive(
+	message: InboundMessage | InboundJoin | InboundMember,
+): Promise<void> {
 	const sender = `${message.channel}:${message.senderId}`;
-	if (message.kind === "command") {
-		const owner = env.OWNERS[sender];
-		if (owner) waitUntil(answer(owner, message, origin));
-		return;
-	}
 	if (message.kind === "join" || message.kind === "member") {
 		const door = DOORS.find(([, chat]) => chat === message.chatId);
 		if (door) waitUntil(Companion.get(door[0]).admit(message));

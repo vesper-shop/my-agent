@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import type { MessageEntity } from "grammy/types";
 import { createTelegram } from "..";
 import type { Inbound } from "@my-agent/channels";
@@ -15,6 +15,11 @@ const refusal = (error_code: number, description: string) => ({
 
 beforeAll(async () => {
 	api = await serveApi((path) => {
+		const refused = refusals.get(path);
+		if (refused) {
+			refusals.delete(path);
+			return refused;
+		}
 		if (path.endsWith("/getMe"))
 			return { ok: true, result: { id: 1, is_bot: true, first_name: "b", username: "b" } };
 		if (path.endsWith("/sendMessage") || path.endsWith("/sendPhoto"))
@@ -25,11 +30,6 @@ beforeAll(async () => {
 				result: { file_id: "big", file_unique_id: "u", file_path: "photos/1.jpg" },
 			};
 		if (path.startsWith("/file/")) return new Uint8Array([1, 2, 3]);
-		const refused = refusals.get(path);
-		if (refused) {
-			refusals.delete(path);
-			return refused;
-		}
 		return { ok: true, result: true };
 	});
 });
@@ -485,11 +485,84 @@ describe("telegram", () => {
 		expect(api.bodies("/bott/unbanChatMember")).toEqual([{ chat_id: "-200", user_id: 7 }]);
 	});
 
+	it("publishes text, and says when Telegram refuses it", async () => {
+		const { channel } = telegram();
+		expect(await channel.publish("@c", "早", null)).toEqual({ id: "99", refused: null });
+		expect(api.bodies("/bott/sendMessage").at(-1)).toEqual({ chat_id: "@c", text: "早" });
+		refusals.set("/bott/sendMessage", refusal(403, "Forbidden: bot is not a member"));
+		expect(await channel.publish("@c", "早", null)).toEqual({
+			id: null,
+			refused: "Forbidden: bot is not a member",
+		});
+		refusals.set("/bott/sendMessage", refusal(500, "Internal Server Error"));
+		await expect(channel.publish("@c", "早", null)).rejects.toThrow("Internal Server Error");
+	});
+
+	it("sticker", async () => {
+		await telegram().channel.sticker(
+			{ chatId: "42", topic: null, post: null },
+			"https://s/a.webp",
+			"7",
+		);
+		expect(api.bodies("/bott/sendSticker").at(-1)).toEqual({
+			chat_id: "42",
+			sticker: "https://s/a.webp",
+			reply_parameters: { message_id: 7, allow_sending_without_reply: true },
+		});
+	});
+
+	it("image without a path", async () => {
+		refusals.set("/bott/getFile", { ok: true, result: { file_id: "gone", file_unique_id: "g" } });
+		await expect(telegram().channel.image("gone")).rejects.toThrow(
+			"Telegram file gone has no path",
+		);
+	});
+
+	it("several spoilers", async () => {
+		const entities: MessageEntity[] = [
+			{ type: "spoiler", offset: 0, length: 1 },
+			{ type: "bold", offset: 1, length: 1 },
+			{ type: "spoiler", offset: 2, length: 1 },
+		];
+		expect(await receive(message({ ...dm, text: "甲乙丙", entities }))).toMatchObject([
+			{ text: "<spoiler>甲</spoiler>乙<spoiler>丙</spoiler>" },
+		]);
+	});
+
+	it("drops anonymous and removed reactions", async () => {
+		const reaction = (fields: object) => ({
+			message_reaction: {
+				chat: group,
+				message_id: 7,
+				date: 1700000000,
+				old_reaction: [],
+				new_reaction: [{ type: "emoji", emoji: "❤" }],
+				...fields,
+			},
+		});
+		expect(await receive(reaction({ actor_chat: channel }))).toEqual([]);
+		expect(
+			await receive(
+				reaction({ user: owner, old_reaction: [{ type: "emoji", emoji: "❤" }], new_reaction: [] }),
+			),
+		).toEqual([]);
+	});
+
 	it("reaction", async () => {
 		await telegram().channel.react("42", "7", "hug");
 		expect(api.bodies("/bott/setMessageReaction")).toEqual([
 			{ chat_id: "42", message_id: 7, reaction: [{ type: "emoji", emoji: "🤗" }] },
 		]);
+	});
+});
+
+describe("telegram menu", () => {
+	it("still listens when the menu cannot be registered", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		refusals.set("/bott/setMyCommands", refusal(400, "Bad Request: chat not found"));
+		expect(await receive(message(dm))).toMatchObject([{ kind: "text" }]);
+		expect(warn.mock.lastCall?.[0]).toBe("Telegram command menu not registered");
+		warn.mockRestore();
 	});
 });
 

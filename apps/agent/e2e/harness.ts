@@ -1,12 +1,13 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { NodeStreamableHTTPServerTransport } from "@modelcontextprotocol/node";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as v from "valibot";
+import { WebSocketServer, type WebSocket } from "ws";
 import { UNSENT } from "#companion/pi";
 
 export interface Recorded {
@@ -14,15 +15,27 @@ export interface Recorded {
 	body: string;
 }
 
+export interface Frame {
+	op: number;
+	d: unknown;
+}
+
+export interface MockGateway {
+	frames: Frame[];
+	dispatch(type: string, data: object): void;
+}
+
 export interface MockApis {
 	url: string;
 	calls: Recorded[];
 	tools: string[];
+	gateway: MockGateway;
 	close(): Promise<void>;
 }
 
 export interface DevServer {
 	url: string;
+	cron(expression: string): Promise<Response>;
 	stop(): Promise<void>;
 }
 
@@ -34,6 +47,9 @@ export interface SignedRequest {
 export const RECALLED = "对方养了一只叫团子的猫";
 const WEBP = "UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=";
 export const SEEN = "一只举牌的猫";
+export const DISCORD_BOT = "9000";
+
+const Frame = v.object({ op: v.number(), d: v.unknown() });
 
 function nowledge(tools: string[]) {
 	const server = new McpServer({ name: "nowledge-e2e", version: "1.0.0" });
@@ -55,10 +71,12 @@ function nowledge(tools: string[]) {
 export async function startMockApis(): Promise<MockApis> {
 	const calls: Recorded[] = [];
 	const tools: string[] = [];
+	let port = 0;
 	const server: Server = createServer((req, res) => {
-		let raw = "";
-		req.on("data", (chunk: Buffer) => (raw += chunk.toString()));
+		const chunks: Buffer[] = [];
+		req.on("data", (chunk: Buffer) => chunks.push(chunk));
 		req.on("end", async () => {
+			const raw = Buffer.concat(chunks).toString();
 			const { pathname } = new URL(`http://mock${req.url}`);
 			calls.push({ path: pathname, body: raw });
 			if (pathname.startsWith("/mcp")) {
@@ -90,6 +108,11 @@ export async function startMockApis(): Promise<MockApis> {
 				);
 				return;
 			}
+			if (pathname === "/gateway/bot") {
+				res.setHeader("content-type", "application/json");
+				res.end(JSON.stringify({ url: `ws://127.0.0.1:${port}/gateway` }));
+				return;
+			}
 			if (pathname.startsWith("/file/")) {
 				res.setHeader("content-type", "image/webp");
 				res.end(Buffer.from(WEBP, "base64"));
@@ -106,13 +129,50 @@ export async function startMockApis(): Promise<MockApis> {
 			res.end(JSON.stringify(reply(pathname)));
 		});
 	});
+	const frames: Frame[] = [];
+	const sockets: WebSocket[] = [];
+	let seq = 0;
+	const gateway = new WebSocketServer({ server });
+	gateway.on("connection", (socket) => {
+		sockets.push(socket);
+		const send = (payload: object) => socket.send(JSON.stringify(payload));
+		send({ op: 10, d: { heartbeat_interval: 45_000 } });
+		socket.on("message", (raw) => {
+			const text = Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw);
+			const frame = v.parse(Frame, JSON.parse(text.toString()));
+			frames.push(frame);
+			if (frame.op === 1) send({ op: 11, d: null });
+			if (frame.op === 2)
+				send({
+					op: 0,
+					s: ++seq,
+					t: "READY",
+					d: {
+						session_id: "e2e-session",
+						resume_gateway_url: `ws://127.0.0.1:${port}/gateway`,
+						user: { id: DISCORD_BOT },
+					},
+				});
+		});
+	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-	const { port } = v.parse(v.object({ port: v.number() }), server.address());
+	port = v.parse(v.object({ port: v.number() }), server.address()).port;
 	return {
 		url: `http://127.0.0.1:${port}`,
 		calls,
 		tools,
-		close: () => new Promise((resolve) => server.close(() => resolve())),
+		gateway: {
+			frames,
+			dispatch: (t, d) => {
+				seq += 1;
+				for (const socket of sockets) socket.send(JSON.stringify({ op: 0, s: seq, t, d }));
+			},
+		},
+		close: () => {
+			for (const socket of sockets) socket.terminate();
+			gateway.close();
+			return new Promise((resolve) => server.close(() => resolve()));
+		},
 	};
 }
 
@@ -130,6 +190,7 @@ function reply(path: string) {
 		return { ok: true, result: { message_id: 1, date: 0, chat: { id: 0, type: "private" } } };
 	}
 	if (path.startsWith("/bot")) return { ok: true, result: true };
+	if (path.startsWith("/channels/") && path.endsWith("/messages")) return { id: "d-sent" };
 	if (path.endsWith("/im/v1/messages") || path.endsWith("/reply"))
 		return { code: 0, msg: "ok", data: { message_id: "om-sent" } };
 	if (path.endsWith("/tenant_access_token/internal")) {
@@ -279,6 +340,18 @@ export async function startDevServer(env: Record<string, string>): Promise<DevSe
 	child.stdout?.on("data", (chunk: Buffer) => (log += chunk.toString()));
 	child.stderr?.on("data", (chunk: Buffer) => (log += chunk.toString()));
 	const url = `http://localhost:${port}`;
+	const cron = (expression: string) =>
+		fetch(`${url}/__void/scheduled`, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"x-void-dev-trigger": readFileSync(
+					resolve(import.meta.dirname, "../.void/dev-trigger-token"),
+					"utf8",
+				),
+			},
+			body: JSON.stringify({ cron: expression, scheduledTime: Date.now() }),
+		});
 	const deadline = Date.now() + 90_000;
 	while (Date.now() < deadline) {
 		if (child.exitCode !== null) throw new Error(`dev server exited:\n${log}`);
@@ -286,7 +359,7 @@ export async function startDevServer(env: Record<string, string>): Promise<DevSe
 			(r) => r.ok,
 			() => false,
 		);
-		if (ok) return { url, stop };
+		if (ok) return { url, cron, stop };
 		await new Promise((r) => setTimeout(r, 500));
 	}
 	await stop();

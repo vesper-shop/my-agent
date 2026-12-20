@@ -224,6 +224,9 @@ importers:
       '@my-agent/decide':
         specifier: workspace:*
         version: link:../../packages/decide
+      '@my-agent/discord':
+        specifier: workspace:*
+        version: link:../../packages/discord
       '@my-agent/draw':
         specifier: workspace:*
         version: link:../../packages/draw
@@ -294,9 +297,15 @@ importers:
       '@modelcontextprotocol/server':
         specifier: 2.6.0
         version: 2.6.0
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
       void:
         specifier: 1.18.1
         version: 1.18.1(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(arktype@3.0.6)(kysely@0.29.10)(valibot@1.6.0)(vitest@5.1.2)(workerd@1.20261210.1)(zod@4.6.7)
+      ws:
+        specifier: 8.23.4
+        version: 8.23.4
 
   packages/channels:
     dependencies:
@@ -333,6 +342,21 @@ importers:
       '@my-agent/core':
         specifier: workspace:*
         version: link:../core
+      valibot:
+        specifier: 1.6.0
+        version: 1.6.0
+
+  packages/discord:
+    dependencies:
+      '@my-agent/channels':
+        specifier: workspace:*
+        version: link:../channels
+      '@my-agent/core':
+        specifier: workspace:*
+        version: link:../core
+      ofetch:
+        specifier: 1.5.1
+        version: 1.5.1
       valibot:
         specifier: 1.6.0
         version: 1.6.0
@@ -2337,6 +2361,9 @@ packages:
 
   '@types/retry@0.12.0':
     resolution: {integrity: sha512-wWKOClTTiizcZhXnPY4wikVAwmdYHp8q6DmC+EJUzAMsycb7HB32Kh9RN4+0gExjmPmZSAQjgURXIGATPegAvA==}
+
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@types/ws@8.5.10':
     resolution: {integrity: sha512-vmQSUcfalpIq0R9q7uTo2lXs6eGIpt9wtnLdMv9LVpIjCA/+ufZRozlVoVelIYixx1ugCBKDhn89vnsEGOCx9A==}
@@ -5335,6 +5362,10 @@ snapshots:
       undici-types: 8.9.0
 
   '@types/retry@0.12.0': {}
+
+  '@types/ws@8.18.2':
+    dependencies:
+      '@types/node': 26.6.12
 
   '@types/ws@8.5.10':
     dependencies:

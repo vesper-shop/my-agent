@@ -302,14 +302,21 @@ describe("pi extensions", () => {
 
 	it("thinking", async () => {
 		let fail = false;
+		let cut = false;
 		const { seen, base, close } = await serve(() =>
 			fail
 				? { status: 400, headers: {}, body: JSON.stringify({ error: { message: "too long" } }) }
-				: {
-						status: 200,
-						headers: {},
-						body: `${chunk({ role: "assistant", reasoning_content: "想想" }, null)}${chunk({ tool_calls: [{ index: 0, id: "call_done", type: "function", function: { name: "done", arguments: "{}" } }] }, "tool_calls")}data: [DONE]\n\n`,
-					},
+				: cut
+					? {
+							status: 200,
+							headers: {},
+							body: `${chunk({ role: "assistant", content: "嗯" }, "length")}data: [DONE]\n\n`,
+						}
+					: {
+							status: 200,
+							headers: {},
+							body: `${chunk({ role: "assistant", reasoning_content: "想想" }, null)}${chunk({ tool_calls: [{ index: 0, id: "call_done", type: "function", function: { name: "done", arguments: "{}" } }] }, "tool_calls")}data: [DONE]\n\n`,
+						},
 		);
 		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 		const settled: boolean[] = [];
@@ -361,6 +368,8 @@ describe("pi extensions", () => {
 			});
 			expect(body(1)).not.toHaveProperty("reasoning_effort");
 
+			cut = true;
+			await ask();
 			fail = true;
 			expect(await ask()).toMatchObject({ reason: "model_error" });
 		} finally {
@@ -373,6 +382,7 @@ describe("pi extensions", () => {
 			"local",
 			expect.stringContaining("too long"),
 		);
+		expect(errors).toHaveBeenCalledWith("Model answer cut off", "local", expect.any(Number));
 		errors.mockRestore();
 	});
 });

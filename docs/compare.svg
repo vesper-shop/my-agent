@@ -63,7 +63,7 @@
     <circle cx="898" cy="540" r="11" fill="#5E5D59"/><path d="M892,540 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <line x1="40" y1="566" x2="960" y2="566" stroke="#E6E3D8"/>
     <text x="40" y="597" font-size="14" fill="#141413">Discord</text>
-    <path d="M518,587 l10,10 M528,587 l-10,10" stroke="#C2C0B6" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="522" cy="592" r="11" fill="#D97757"/><path d="M518,592 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="648" cy="592" r="11" fill="#5E5D59"/><path d="M642,592 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="772" cy="592" r="11" fill="#5E5D59"/><path d="M768,592 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <circle cx="898" cy="592" r="11" fill="#5E5D59"/><path d="M892,592 l3.5,3.5 l6.5,-7" stroke="#FFFFFF" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>

@@ -59,6 +59,13 @@ const TYPING_MS = 4500;
 const UNSEND_MS = 2 * MINUTE;
 const KEEP_MS = 7 * 24 * 60 * MINUTE;
 
+const CHATS = `CREATE TABLE IF NOT EXISTS chats (
+	key TEXT PRIMARY KEY,
+	channel TEXT NOT NULL CHECK (channel IN ('telegram', 'feishu', 'discord')),
+	chat_id TEXT NOT NULL,
+	direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
+	at INTEGER NOT NULL
+)`;
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS chat (
 		ref INTEGER PRIMARY KEY,
@@ -71,13 +78,7 @@ const SCHEMA = [
 		at INTEGER NOT NULL,
 		UNIQUE (chat, message_id)
 	)`,
-	`CREATE TABLE IF NOT EXISTS chats (
-		key TEXT PRIMARY KEY,
-		channel TEXT NOT NULL CHECK (channel IN ('telegram', 'feishu')),
-		chat_id TEXT NOT NULL,
-		direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
-		at INTEGER NOT NULL
-	)`,
+	CHATS,
 	"CREATE TABLE IF NOT EXISTS turn (id INTEGER PRIMARY KEY CHECK (id = 1), key TEXT NOT NULL)",
 	`CREATE TABLE IF NOT EXISTS posts (
 		chat TEXT NOT NULL,
@@ -87,6 +88,14 @@ const SCHEMA = [
 	)`,
 ];
 
+const WITH_DISCORD = [
+	"ALTER TABLE chats RENAME TO chats_old",
+	CHATS,
+	"INSERT INTO chats (key, channel, chat_id, direct, at) SELECT key, channel, chat_id, direct, at FROM chats_old",
+	"DROP TABLE chats_old",
+];
+
+const Defined = v.array(v.object({ sql: v.string() }));
 const Ref = v.tuple([v.object({ ref: v.number() })]);
 const QuotedRows = v.array(v.object({ role: v.picklist(["user", "assistant"]), text: v.string() }));
 const Answered = v.array(
@@ -115,7 +124,7 @@ const Sent = v.array(
 const Row = v.tuple([
 	v.object({
 		key: v.string(),
-		channel: v.picklist(["telegram", "feishu"]),
+		channel: v.picklist(["telegram", "feishu", "discord"]),
 		chat_id: v.string(),
 		direct: v.picklist([0, 1]),
 	}),
@@ -126,6 +135,12 @@ const key = (name: ChannelName, chatId: string) => `${name}:${chatId}`;
 export function createConversation(options: ConversationOptions): Conversation {
 	const { sql, channel, clock, wait } = options;
 	for (const statement of SCHEMA) sql.exec(statement);
+	const [chats] = v.parse(
+		Defined,
+		sql.exec("SELECT sql FROM sqlite_master WHERE name = 'chats'").toArray(),
+	);
+	if (chats && !chats.sql.includes("'discord'"))
+		for (const statement of WITH_DISCORD) sql.exec(statement);
 
 	const row = (chat: string) => {
 		const rows = sql

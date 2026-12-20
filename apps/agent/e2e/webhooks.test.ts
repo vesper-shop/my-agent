@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { UNSENT } from "#companion/pi";
 import {
 	Completion,
+	DISCORD_BOT,
 	feishuRequest,
 	RECALLED,
 	SEEN,
@@ -35,6 +36,7 @@ beforeAll(async () => {
 			[`telegram:${CHANNEL}`]: "e2e",
 			[`telegram:${GROUP}`]: "e2e",
 			"feishu:ou_e2e": "e2e",
+			"discord:4242": "e2e",
 			"my-auth:owner_e2e": "e2e",
 		}),
 		TELEGRAM_BOT_TOKEN: "e2e-token",
@@ -45,6 +47,8 @@ beforeAll(async () => {
 		FEISHU_VERIFICATION_TOKEN: FEISHU_TOKEN,
 		FEISHU_ENCRYPT_KEY: FEISHU_KEY,
 		FEISHU_API_BASE: mock.url,
+		DISCORD_BOT_TOKEN: "e2e-discord",
+		DISCORD_API_BASE: mock.url,
 		MODEL_API_BASE: `${mock.url}/v1`,
 		NMEM_API_URL: mock.url,
 		NMEM_API_KEY: "e2e",
@@ -625,6 +629,36 @@ describe("feishu webhook", () => {
 		expect(bodies(`/im/v1/messages/om-ev-${run}/reactions`)).toEqual([
 			{ reaction_type: { emoji_type: "HUG" } },
 		]);
+	});
+});
+
+describe("discord gateway", () => {
+	const identified = () => mock.gateway.frames.filter((frame) => frame.op === 2);
+
+	it("connects on the cron and answers a direct message", async () => {
+		expect((await dev.cron("* * * * *")).status).toBe(200);
+		await waitFor(() => identified().length > 0);
+		expect(identified()).toMatchObject([{ d: { token: "e2e-discord" } }]);
+		const before = sent("/channels/dm-e2e/messages").length;
+		mock.gateway.dispatch("MESSAGE_CREATE", {
+			id: "dm-1",
+			channel_id: "dm-e2e",
+			type: 0,
+			author: { id: "4242", username: "e2e", global_name: null },
+			content: "早安",
+			timestamp: new Date().toISOString(),
+			mentions: [{ id: DISCORD_BOT, username: "vesper", global_name: null, bot: true }],
+			attachments: [],
+		});
+		await waitFor(() => sent("/channels/dm-e2e/messages").length > before);
+		expect(bodies("/channels/dm-e2e/messages").slice(before)).toMatchObject([
+			{ content: "收到：早安", allowed_mentions: { parse: [] } },
+		]);
+		expect(
+			sent(`/channels/dm-e2e/messages/dm-1/reactions/${encodeURIComponent("🤗")}/@me`),
+		).toHaveLength(1);
+		expect((await dev.cron("* * * * *")).status).toBe(200);
+		expect(identified()).toHaveLength(1);
 	});
 });
 

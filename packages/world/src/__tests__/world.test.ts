@@ -79,6 +79,14 @@ describe("world", () => {
 		expect(urls[1]?.searchParams.get("timezone")).toBe("Asia/Shanghai");
 	});
 
+	it("a weather code it does not know", async () => {
+		serve({
+			"/v1/search": place,
+			"/v1/forecast": { ...forecast, current: { ...forecast.current, weather_code: 100 } },
+		});
+		await expect(weather.execute({ place: "宁波" })).rejects.toThrow("Unknown weather code 100");
+	});
+
 	it("unknown place", async () => {
 		serve({ "/v1/search": { generationtime_ms: 0.1 } });
 		expect(await weather.execute({ place: "xyz" })).toBe("找不到 xyz");

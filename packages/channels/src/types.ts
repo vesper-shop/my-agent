@@ -1,6 +1,6 @@
 import * as v from "valibot";
 
-const ChannelName = v.picklist(["telegram", "feishu"]);
+const ChannelName = v.picklist(["telegram", "feishu", "discord"]);
 export type ChannelName = v.InferOutput<typeof ChannelName>;
 
 export type Reaction =

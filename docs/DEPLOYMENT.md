@@ -8,6 +8,25 @@ Built with Void, deployed as a Worker to our own Cloudflare account.
 - Run `pnpm test:e2e` after upgrading Void.
 - Once, in `apps/agent`: `pnpm exec void connect --platform cloudflare`. Dev uses this login for the remote Workers AI binding.
 
+## Fork
+
+This repository deploys one companion to one account; a fork does not run on secrets alone. Change:
+
+- `apps/agent/void.config.ts`: `routes` names our domain. Use a zone on your account, or drop `routes` and turn `workers_dev` on. The X callback and both webhook URLs below follow it.
+- `apps/agent/void.lock.json`: `account_id` is ours. Point it at your account; keep its migrations.
+- `apps/agent/src/companion/character.md`: Vesper's persona, with our bot, X, channel and mail. See [Persona](PERSONA.md).
+- `apps/agent/src/companion/social.json`: her X handle and the Telegram channel id she posts in.
+- `apps/agent/src/companion/follow.json`: the X accounts she reads.
+- `packages/stickers/src/catalog.json`: stickers served from our image host.
+- `OWNERS`: your own identities.
+
+Outside the repository:
+
+- AI Gateway `default` with the `companion` and `look` routes, their custom providers and Provider Keys, as in [AI Gateway](#ai-gateway). Without them no turn gets an answer.
+- A Nowledge Mem server reachable from Workers; `NMEM_*` are required.
+- Workers Paid: the free plan's 10 ms CPU per invocation does not fit a turn.
+- The Workers Builds trigger in [Deploy](#deploy), the Telegram `setWebhook`, the Discord application in [Discord](#discord) if she talks there, and Email Routing if she reads mail.
+
 ## Environment
 
 Declared in `apps/agent/env.ts`. Local values in `apps/agent/.env` (gitignored); production values via `pnpm exec void secret put <KEY>`.
@@ -17,17 +36,20 @@ Declared in `apps/agent/env.ts`. Local values in `apps/agent/.env` (gitignored);
 | `OWNERS`                                                                                           | Identity → principal, e.g. `{"telegram:123":"me","email:inbox@…":"me"}`          |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`                                                    | Telegram bot; the secret is `setWebhook`'s `secret_token`                        |
 | `FEISHU_APP_ID`, `FEISHU_APP_SECRET`, `FEISHU_VERIFICATION_TOKEN`, `FEISHU_ENCRYPT_KEY` (optional) | Feishu custom app                                                                |
+| `DISCORD_BOT_TOKEN` (optional)                                                                     | Discord bot; without it the gateway cron does nothing                            |
 | `NMEM_API_URL`, `NMEM_API_KEY`, `NMEM_SPACE`                                                       | Nowledge Mem and the Companion's own space                                       |
 | `CF_AIG_TOKEN`                                                                                     | AI Gateway token for chat and the appetite meters                                |
 | `X_CLIENT_ID`, `X_CLIENT_SECRET` (optional)                                                        | OAuth 2.0 client of her X app; without them, no X tools                          |
 | `VESPER_TOKEN` (optional)                                                                          | Their my-auth personal token (`mat_`) for Vesper; without it, no `their_journal` |
-| `TELEGRAM_API_ROOT`, `FEISHU_API_BASE`, `MODEL_API_BASE`, `REPLY_PACING`                           | Defaults; e2e points them at mocks and turns pacing off                          |
+| `TELEGRAM_API_ROOT`, `FEISHU_API_BASE`, `DISCORD_API_BASE`, `MODEL_API_BASE`, `REPLY_PACING`       | Defaults; e2e points them at mocks and turns pacing off                          |
 
 A channel without its keys answers 404. A group or channel id in `OWNERS` makes it its own relationship. `character.md`, `follow.json`, `social.json` and the sticker catalog are bundled at build time.
 
 ## X
 
 She posts as the handle `social.json`'s `x` gives her principal, through X API v2 with an OAuth 2.0 user token. In the developer console: Web App (confidential client), Read and write, callback `https://agent.yiming1234.cn/x/callback`. Put the client id and secret with `void secret put`, send `/x` to the bot from an owner's Telegram account, open the link it answers with and sign in as her; the callback refuses any other account. The Companion stores and refreshes the tokens; sign in again if the chain breaks. Reading X stays free: FxTwitter, then vxTwitter, then oEmbed.
+
+API: [authorization code with PKCE](https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code), [create post](https://docs.x.com/x-api/posts/create-post), [upload media](https://docs.x.com/x-api/media/upload-media).
 
 `social.json`'s `channel` names the Telegram channel she may post in; make the bot its admin with the right to post. Public posts need Jev, so with `MODEL_API_BASE` set (e2e) the publish gate holds everything.
 
@@ -60,6 +82,19 @@ Each Worker instance registers `COMMANDS` as a menu for the chats of Telegram us
 
 - Events: `https://agent.yiming1234.cn/webhooks/feishu`, subscribed to `im.message.receive_v1` and `im.message.reaction.created_v1`.
 - Scopes: direct messages, `im:resource`, `im:message.reactions:write_only`, `im:message.reactions:read`, and recalling the bot's messages.
+
+API: [tenant_access_token](https://open.feishu.cn/document/server-docs/authentication-management/access-token/tenant_access_token_internal), [receiving events](https://open.feishu.cn/document/server-docs/event-subscription-guide/event-subscription-configure-/encrypt-key-encryption-configuration-case) (token, signature, encryption), [`im.message.receive_v1`](https://open.feishu.cn/document/server-docs/im-v1/message/events/receive), [send](https://open.feishu.cn/document/server-docs/im-v1/message/create) and [reply](https://open.feishu.cn/document/server-docs/im-v1/message/reply), [message content](https://open.feishu.cn/document/server-docs/im-v1/message-content-description/create_json), [upload image](https://open.feishu.cn/document/server-docs/im-v1/image/create), [add reaction](https://open.feishu.cn/document/server-docs/im-v1/message-reaction/create).
+
+## Discord
+
+Discord sends messages only over its Gateway, so there is no webhook URL to set ([DISCORD.md](DISCORD.md)). In the Developer Portal:
+
+- **Bot**: reset the token and put it with `void secret put DISCORD_BOT_TOKEN`. Under Privileged Gateway Intents turn on Message Content; without it the Gateway refuses the bot (`4014`) and it retries hourly.
+- **OAuth2**: invite with the `bot` scope and View Channels, Send Messages, Send Messages in Threads, Read Message History, Add Reactions and Attach Files. A user can DM the bot once they share a server with it.
+
+`OWNERS` takes `discord:<user id>` (Developer Mode → Copy User ID) and, for a channel that is its own relationship, `discord:<channel id>`.
+
+The `crons/discord.ts` trigger runs every minute; after a deploy the Gateway resumes within a minute and Discord replays what it missed. The `Discord` object stays in memory while the socket is open: about 324,000 GB-s a month (128 MB, always on) of the 400,000 Workers Paid includes, and the cron adds 43,200 requests to the object.
 
 ## Mail
 
