@@ -6,7 +6,7 @@ import { createConversation } from "../index";
 const DM = "telegram:42";
 const GROUP = "telegram:-100";
 
-function setup(sql = nodeSql()) {
+function setup(sql = nodeSql(), wait: ((ms: number) => Promise<void>) | null = null) {
 	const calls: [string, ...unknown[]][] = [];
 	let next = 500;
 	const channel: Channel = {
@@ -21,7 +21,9 @@ function setup(sql = nodeSql()) {
 			calls.push(["photo", to, await image.text()]);
 			return "p1";
 		},
-		typing: async () => {},
+		typing: async (to) => {
+			calls.push(["typing", to]);
+		},
 		react: async (chatId, messageId, reaction) => {
 			calls.push(["react", chatId, messageId, reaction]);
 		},
@@ -35,7 +37,7 @@ function setup(sql = nodeSql()) {
 		channel: () => channel,
 		log: () => true,
 		clock: () => 1000,
-		wait: null,
+		wait,
 	});
 	return { sql, calls, conversation };
 }
@@ -72,6 +74,16 @@ const inGroup = (eventId: string, messageId: string, fields: Partial<InboundText
 const say = { typingMs: 0, thinkingMs: 0, to: null };
 
 describe("conversation", () => {
+	it("typing", async () => {
+		const waits: number[] = [];
+		const { calls, conversation } = setup(nodeSql(), async (ms) => void waits.push(ms));
+		conversation.receive(text({}), null, []);
+		await conversation.say({ text: "在", typingMs: 9000, thinkingMs: 500, to: null });
+		expect(waits[0]).toBe(500);
+		expect(waits.slice(1).reduce((sum, ms) => sum + ms, 0)).toBe(9000);
+		expect(calls.map(([name]) => name)).toEqual([...waits.slice(1).map(() => "typing"), "send"]);
+	});
+
 	it("chat tag", () => {
 		const { conversation } = setup();
 		expect(conversation.receive(text({}), null, [])).toMatchObject({ chat: DM });

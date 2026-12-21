@@ -20,7 +20,9 @@ import {
 	type ModelSetup,
 	type Served,
 } from "#companion/models";
-import { caption, serve } from "./serve";
+import { caption, chunk, serve } from "./serve";
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 function setup(...answers: AssistantMessage[]): ModelSetup {
 	const faux = fauxProvider();
@@ -177,6 +179,51 @@ suite("gateway", () => {
 			expect.objectContaining({ model: "dynamic/look" }),
 		]);
 		expect(served).toEqual([{ provider: "custom-opencode", model: "deepseek-v4.1-flash" }]);
+	});
+
+	it("image session", async () => {
+		const { seen, base, close } = await serve(caption);
+		const setup = gateway({ url: async () => base, token: "aig" }, "look", async () => {});
+		try {
+			await describe(setup, image);
+			await describe(setup, image);
+		} finally {
+			close();
+		}
+		const sessions = seen.map((s) => s.session);
+		expect(sessions).toEqual([expect.stringMatching(UUID), expect.stringMatching(UUID)]);
+		expect(new Set(sessions).size).toBe(2);
+	});
+
+	it("join chat session", async () => {
+		const recorded = `${chunk(
+			{
+				role: "assistant",
+				tool_calls: [
+					{
+						index: 0,
+						id: "call_1",
+						type: "function",
+						function: { name: "record_x", arguments: '{"handle":"alice"}' },
+					},
+				],
+			},
+			"tool_calls",
+		)}data: [DONE]\n\n`;
+		const { seen, base, close } = await serve(() =>
+			seen.length === 1 ? { ...caption(), body: recorded } : caption(),
+		);
+		const setup = gateway({ url: async () => base, token: "aig" }, "companion", async () => {});
+		try {
+			expect(await converse(setup, "system", "chat")).toEqual({
+				text: "一张猫图",
+				handle: "alice",
+			});
+		} finally {
+			close();
+		}
+		const sessions = seen.map((s) => s.session);
+		expect(sessions).toEqual([expect.stringMatching(UUID), sessions[0]]);
 	});
 });
 

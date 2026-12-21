@@ -68,6 +68,7 @@ function compatible(
 			supportsStore: false,
 			maxTokensField: "max_tokens",
 			thinkingFormat: "deepseek",
+			sendSessionAffinityHeaders: true,
 		},
 	};
 	const models = createModels();
@@ -120,10 +121,14 @@ export async function sight(
 }
 
 export async function describe(setup: ModelSetup, image: ImageContent): Promise<string> {
-	const answer = await setup.models.completeSimple(setup.model, {
-		systemPrompt: LOOK,
-		messages: [{ role: "user", content: [image], timestamp: Date.now() }],
-	});
+	const answer = await setup.models.completeSimple(
+		setup.model,
+		{
+			systemPrompt: LOOK,
+			messages: [{ role: "user", content: [image], timestamp: Date.now() }],
+		},
+		{ sessionId: crypto.randomUUID() },
+	);
 	if (answer.stopReason === "error")
 		throw new Error(`Image description failed: ${answer.errorMessage}`);
 	return answer.content
@@ -149,8 +154,9 @@ export async function converse(setup: ModelSetup, system: string, chat: string):
 		messages: [{ role: "user", content: chat, timestamp: Date.now() }],
 		tools: [RECORD_X],
 	};
+	const sessionId = crypto.randomUUID();
 	const ask = async () => {
-		const answer = await setup.models.completeSimple(setup.model, context);
+		const answer = await setup.models.completeSimple(setup.model, context, { sessionId });
 		if (answer.stopReason === "error") throw new Error(`Join chat failed: ${answer.errorMessage}`);
 		context.messages.push(answer);
 		return answer;

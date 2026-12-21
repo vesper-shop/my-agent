@@ -21,10 +21,15 @@ function setup(decide: Decide | null = null) {
 		image: async () => new Blob(),
 	};
 	const sql = nodeSql();
+	const logged = new Set<string>();
 	const conversation = createConversation({
 		sql,
 		channel: () => channel,
-		log: () => true,
+		log: ({ id }) => {
+			if (logged.has(id)) return false;
+			logged.add(id);
+			return true;
+		},
 		clock: () => 0,
 		wait: null,
 	});
@@ -134,6 +139,13 @@ describe("intake", () => {
 			false,
 		);
 		expect(weighed).toHaveLength(1);
+	});
+
+	it("repeated event", async () => {
+		const { intake, heard } = setup();
+		await intake.read(dm("1", "5"), false);
+		await intake.read(dm("1", "5"), false);
+		expect(heard).toHaveLength(1);
 	});
 
 	it("own post", async () => {

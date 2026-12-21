@@ -9,14 +9,15 @@ export interface Answer {
 }
 
 export async function serve(answer: () => Answer) {
-	const seen: { path: string; authorization: string; body: string }[] = [];
+	const seen: { path: string; authorization: string; session: string; body: string }[] = [];
 	const server = createServer((req, res) => {
 		const chunks: Buffer[] = [];
 		req.on("data", (chunk: Buffer) => chunks.push(chunk));
 		req.on("end", () => {
 			const raw = Buffer.concat(chunks).toString();
 			const { authorization = "" } = req.headers;
-			seen.push({ path: `${req.url}`, authorization, body: raw });
+			const session = v.parse(v.optional(v.string(), ""), req.headers["x-session-affinity"]);
+			seen.push({ path: `${req.url}`, authorization, session, body: raw });
 			const streaming = raw.includes('"stream":true');
 			const { status, headers, body } = answer();
 			res.statusCode = status;

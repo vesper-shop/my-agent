@@ -113,6 +113,8 @@ cf email-routing rules create --zone <zone-id> --body '{"enabled":true,"matchers
 
 Gateway `default` has two dynamic routes. `companion`, for every turn (text only): OpenCode Go → Command Code → DeepSeek, all `deepseek-v4-pro`, no retries. `look`, for describing an image: Command Code `deepseek/deepseek-v4.1-flash`, which reads images. Called on `/compat` with `CF_AIG_TOKEN`, since the AI binding skips custom providers (`custom-<slug>`). Upstream keys live in Provider Keys.
 
+Command Code refuses a request without a session ID (400 `session_id_required`, from 2026-12-23). Every model call therefore sends `x-session-affinity`: the conversation's own ID for a turn, a fresh UUID for an image or a join chat.
+
 Gateway logs: 100,000 kept, oldest deleted first.
 
 Command Code's usage (`/v1/billing/credits`) is read through a second custom provider, `commandcode-api` (`https://api.commandcode.ai/v1`). Its key is the `default_commandcode_default` secret duplicated as `default_commandcode-api_default`.

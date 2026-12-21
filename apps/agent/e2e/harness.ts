@@ -23,6 +23,7 @@ export interface Frame {
 export interface MockGateway {
 	frames: Frame[];
 	dispatch(type: string, data: object): void;
+	drop(): void;
 }
 
 export interface MockApis {
@@ -119,6 +120,11 @@ export async function startMockApis(): Promise<MockApis> {
 				return;
 			}
 			if (pathname.endsWith("/chat/completions")) {
+				if (!("x-session-affinity" in req.headers)) {
+					res.statusCode = 400;
+					res.end(JSON.stringify({ error: { code: "session_id_required" } }));
+					return;
+				}
 				res.setHeader("content-type", "text/event-stream");
 				res.setHeader("cf-aig-provider", "mock");
 				res.setHeader("cf-aig-model", "local-served");
@@ -130,11 +136,12 @@ export async function startMockApis(): Promise<MockApis> {
 		});
 	});
 	const frames: Frame[] = [];
-	const sockets: WebSocket[] = [];
+	const sockets = new Set<WebSocket>();
 	let seq = 0;
 	const gateway = new WebSocketServer({ server });
 	gateway.on("connection", (socket) => {
-		sockets.push(socket);
+		sockets.add(socket);
+		socket.on("close", () => sockets.delete(socket));
 		const send = (payload: object) => socket.send(JSON.stringify(payload));
 		send({ op: 10, d: { heartbeat_interval: 45_000 } });
 		socket.on("message", (raw) => {
@@ -153,6 +160,7 @@ export async function startMockApis(): Promise<MockApis> {
 						user: { id: DISCORD_BOT },
 					},
 				});
+			if (frame.op === 6) send({ op: 0, s: ++seq, t: "RESUMED", d: {} });
 		});
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -166,6 +174,9 @@ export async function startMockApis(): Promise<MockApis> {
 			dispatch: (t, d) => {
 				seq += 1;
 				for (const socket of sockets) socket.send(JSON.stringify({ op: 0, s: seq, t, d }));
+			},
+			drop: () => {
+				for (const socket of sockets) socket.close(4000);
 			},
 		},
 		close: () => {

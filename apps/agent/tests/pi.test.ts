@@ -376,6 +376,9 @@ describe("pi extensions", () => {
 			await harness.close(context);
 			close();
 		}
+		expect(new Set(seen.map((s) => s.session))).toEqual(
+			new Set([expect.stringMatching(/^[0-9a-f-]{36}$/)]),
+		);
 		expect(settled.length).toBeGreaterThan(0);
 		expect(errors).toHaveBeenCalledWith(
 			"Model request failed",

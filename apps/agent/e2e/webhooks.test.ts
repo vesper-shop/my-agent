@@ -221,6 +221,39 @@ describe("telegram webhook", () => {
 		expect(await members(909, false)).toBe("还没有人申请加入。");
 	});
 
+	it("approve", async () => {
+		const before = sent("/sendMessage").length;
+		const said = (chat: string) =>
+			bodies("/sendMessage")
+				.slice(before)
+				.filter((b) => b.chat_id === chat)
+				.map((b) => b.text);
+		await telegram({
+			update_id: run + 920,
+			chat_join_request: {
+				chat: { id: DOOR, type: "channel", title: "c" },
+				from: user(78),
+				user_chat_id: 78,
+				date: now(),
+			},
+		});
+		await waitFor(() => said("78").length === 1);
+		await telegram({
+			update_id: run + 921,
+			message: {
+				message_id: run + 921,
+				date: now(),
+				text: "/approve 78",
+				entities: [{ type: "bot_command", offset: 0, length: 8 }],
+				from: user(43),
+				chat: { id: 43, type: "private", first_name: "u" },
+			},
+		});
+		await waitFor(() => said("43").length === 1 && said("78").length === 2);
+		expect(bodies("/approveChatJoinRequest")).toEqual([{ chat_id: String(DOOR), user_id: 78 }]);
+		expect(said("43")[0]).toContain("u（78）");
+	});
+
 	it("wrong secret", async () => {
 		const response = await fetch(`${dev.url}/webhooks/telegram`, {
 			method: "POST",
@@ -658,6 +691,31 @@ describe("discord gateway", () => {
 			sent(`/channels/dm-e2e/messages/dm-1/reactions/${encodeURIComponent("🤗")}/@me`),
 		).toHaveLength(1);
 		expect((await dev.cron("* * * * *")).status).toBe(200);
+		expect(identified()).toHaveLength(1);
+	});
+
+	it("resume", async () => {
+		const resumed = () => mock.gateway.frames.filter((frame) => frame.op === 6);
+		mock.gateway.drop();
+		await waitFor(() => resumed().length > 0);
+		expect(resumed()).toEqual([
+			{ op: 6, d: { token: "e2e-discord", session_id: "e2e-session", seq: 2 } },
+		]);
+		const before = sent("/channels/dm-e2e/messages").length;
+		mock.gateway.dispatch("MESSAGE_CREATE", {
+			id: "dm-2",
+			channel_id: "dm-e2e",
+			type: 0,
+			author: { id: "4242", username: "e2e", global_name: null },
+			content: "还在吗",
+			timestamp: new Date().toISOString(),
+			mentions: [],
+			attachments: [],
+		});
+		await waitFor(() => sent("/channels/dm-e2e/messages").length > before);
+		expect(bodies("/channels/dm-e2e/messages").slice(before)).toMatchObject([
+			{ content: "收到：还在吗" },
+		]);
 		expect(identified()).toHaveLength(1);
 	});
 });
