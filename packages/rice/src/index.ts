@@ -1,4 +1,5 @@
-import { createGet, type Gateway } from "./gateway";
+import type { Gateway } from "@my-agent/core";
+import { createGet } from "./gateway";
 import type { Meter } from "./meter";
 import { commandcode } from "./meters/commandcode";
 import { deepseek } from "./meters/deepseek";
@@ -7,7 +8,6 @@ import { opencode } from "./meters/opencode";
 
 export { feel, hunger } from "./hunger";
 export { report } from "./report";
-export type { Gateway } from "./gateway";
 export type { Meter } from "./meter";
 export type { Analytics } from "./meters/neurons";
 

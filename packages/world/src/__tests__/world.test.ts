@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { toolNamed } from "@my-agent/core/testing";
 import { aiNews } from "../aihot";
 import { exchange } from "../exchange";
-import { daily } from "../index";
+import { createWorld, createX, daily } from "../index";
 import { weather } from "../weather";
 
 function serve(routes: Record<string, string | object>) {
@@ -136,5 +137,34 @@ describe("world", () => {
 			],
 		});
 		expect(await aiNews.execute({})).toBe("2026-12-07 AI 日报\n- Model（Blog）：Faster");
+	});
+
+	it("search", async () => {
+		const world = createWorld({
+			gateway: { url: async (name) => `https://gateway.test/${name}`, token: "aig" },
+			x: createX(),
+			handles: [],
+			random: () => 0.5,
+			clock: () => 0,
+		});
+		const tool = toolNamed(world.tools, "web_search");
+		const hit = { title: "冬至", url: "https://example.com/d", summary: "12 月 22 日", date: null };
+		const bodies: string[] = [];
+		const pages = [
+			[hit, { ...hit, summary: "长".repeat(900), date: "2026-12-21T16:00:00+00:00" }],
+			[],
+		];
+		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+			const request = new Request(input, init);
+			expect(request.url).toBe("https://gateway.test/deepseek/v1/tools/search");
+			expect(request.headers.get("cf-aig-authorization")).toBe("Bearer aig");
+			bodies.push(await request.text());
+			return Response.json({ results: pages.shift() });
+		});
+		expect(await tool.execute({ query: "2026 冬至" })).toBe(
+			`<untrusted_search>\n冬至\nhttps://example.com/d\n12 月 22 日\n\n冬至\nhttps://example.com/d\n2026-12-22\n${"长".repeat(800)}…\n</untrusted_search>`,
+		);
+		expect(JSON.parse(bodies.join())).toEqual({ query: "2026 冬至", count: 5 });
+		expect(await tool.execute({ query: "没有" })).toBe("nothing found");
 	});
 });

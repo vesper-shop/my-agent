@@ -111,7 +111,7 @@ cf email-routing rules create --zone <zone-id> --body '{"enabled":true,"matchers
 
 `IMAGES` re-encodes pictures for `look` (Free: 5,000 transformations a month, never billed).
 
-Gateway `default` has two dynamic routes. `companion`, for every turn (text only): OpenCode Go → Command Code → DeepSeek, all `deepseek-v4-pro`, no retries. `look`, for describing an image: Command Code `deepseek/deepseek-v4.1-flash`, which reads images. Called on `/compat` with `CF_AIG_TOKEN`, since the AI binding skips custom providers (`custom-<slug>`). Upstream keys live in Provider Keys.
+Gateway `default` has two dynamic routes. `companion`, for every turn (text only): OpenCode Go → Command Code, both `deepseek-v4-pro`, no retries. `look`, for describing an image: Command Code `deepseek/deepseek-v4.1-flash`, which reads images. Called on `/compat` with `CF_AIG_TOKEN`, since the AI binding skips custom providers (`custom-<slug>`). Upstream keys live in Provider Keys. `web_search` calls DeepSeek's [Search API](https://api-docs.deepseek.com/guides/search/) through the same gateway, the only thing paid from the DeepSeek balance.
 
 Command Code refuses a request without a session ID (400 `session_id_required`, from 2026-12-23). Every model call therefore sends `x-session-affinity`: the conversation's own ID for a turn, a fresh UUID for an image or a join chat.
 

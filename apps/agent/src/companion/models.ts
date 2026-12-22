@@ -13,7 +13,7 @@ import { stream, streamSimple } from "@earendil-works/pi-ai/api/openai-completio
 import { createModels, createProvider, type MutableModels } from "@earendil-works/pi-ai/models";
 import { ofetch } from "ofetch";
 import * as v from "valibot";
-import type { Gateway } from "@my-agent/rice";
+import type { Gateway } from "@my-agent/core";
 import type { Said } from "@my-agent/join";
 
 const SIGHT = 1024;

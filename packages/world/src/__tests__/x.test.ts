@@ -109,6 +109,7 @@ describe("x", () => {
 			"/2/profile/bob/statuses": { results: [status("10", "bob", 0)] },
 		});
 		const world = createWorld({
+			gateway: null,
 			x: createX(),
 			handles: ["alice", "bob"],
 			random: () => 0.5,
@@ -120,7 +121,13 @@ describe("x", () => {
 	});
 
 	it("nobody followed", async () => {
-		const world = createWorld({ x: createX(), handles: [], random: () => 0.5, clock: () => 0 });
+		const world = createWorld({
+			gateway: null,
+			x: createX(),
+			handles: [],
+			random: () => 0.5,
+			clock: () => 0,
+		});
 		expect(world.tools.map((t) => t.name)).not.toContain("timeline");
 		const { prompt } = world;
 		if (prompt === null) throw new Error("world has no prompt");
@@ -133,6 +140,7 @@ describe("x", () => {
 			"/2/profile/bob/statuses": { results: [] },
 		});
 		const world = createWorld({
+			gateway: null,
 			x: createX(),
 			handles: ["alice"],
 			random: () => 0.5,

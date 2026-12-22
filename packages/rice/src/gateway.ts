@@ -1,10 +1,6 @@
+import type { Gateway } from "@my-agent/core";
 import { ofetch } from "ofetch";
 import * as v from "valibot";
-
-export interface Gateway {
-	url: (provider: string) => Promise<string>;
-	token: string;
-}
 
 export type Get = (provider: string, path: string) => Promise<object | null>;
 

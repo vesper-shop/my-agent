@@ -3,7 +3,6 @@ import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
 import { PiHarness, ROOT_SESSION } from "agents/harness/pi";
 import { webFetchTool } from "agents/webfetch/pi";
-import { webSearchTool } from "agents/websearch/pi";
 import {
 	Lifecycle,
 	LifecycleCapability,
@@ -26,9 +25,9 @@ import { createConversation } from "@my-agent/conversation";
 import { createEvents } from "@my-agent/events";
 import { jev } from "@my-agent/decide";
 import { createMemory, createNowledge } from "@my-agent/memory";
-import { HOUR, MINUTE, zone } from "@my-agent/core";
+import { HOUR, MINUTE, zone, type Gateway } from "@my-agent/core";
 import { createPersona, type Room, type Snapshot } from "@my-agent/persona";
-import { createRice, report, type Gateway } from "@my-agent/rice";
+import { createRice, report } from "@my-agent/rice";
 import { createStickers, StickerState } from "@my-agent/stickers";
 import { createDraw } from "@my-agent/draw";
 import { createJoin } from "@my-agent/join";
@@ -45,7 +44,6 @@ import follow from "#companion/follow.json";
 import people from "#companion/people.json";
 import socialConfig from "#companion/social.json";
 import { markdown } from "#companion/markdown";
-import { migrated } from "#companion/migrate";
 import {
 	converse,
 	describe,
@@ -133,7 +131,7 @@ class Source extends LifecycleCapability {
 }
 
 class CompanionObject extends DurableObject<CloudBindings> {
-	private readonly sql = migrated(this.ctx.storage);
+	private readonly sql = this.ctx.storage.sql;
 	private readonly aig: Gateway = {
 		url: (provider) => this.env.AI.gateway("default").getUrl(provider),
 		token: env.CF_AIG_TOKEN,
@@ -296,6 +294,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 	});
 	private readonly join = this.person && this.channelName ? this.doorman(this.person[1].x) : null;
 	private readonly world = createWorld({
+		gateway: env.MODEL_API_BASE ? null : this.aig,
 		x: this.x,
 		handles: this.handles,
 		random: Math.random,
@@ -359,7 +358,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			);
 			this.registry.install({
 				name: "web",
-				tools: [webSearchTool({ binding: this.env.AI }), webFetchTool({ binding: this.env.AI })],
+				tools: [webFetchTool({ binding: this.env.AI })],
 			});
 			return Harness.open(
 				storage,

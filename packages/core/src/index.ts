@@ -23,6 +23,11 @@ export interface Sql {
 	exec(query: string, ...bindings: SqlValue[]): { toArray(): Record<string, SqlValue>[] };
 }
 
+export interface Gateway {
+	url: (provider: string) => Promise<string>;
+	token: string;
+}
+
 export interface Module {
 	name: string;
 	tools: Tool[];
