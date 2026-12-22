@@ -139,32 +139,81 @@ describe("world", () => {
 		expect(await aiNews.execute({})).toBe("2026-12-07 AI 日报\n- Model（Blog）：Faster");
 	});
 
-	it("search", async () => {
-		const world = createWorld({
-			gateway: { url: async (name) => `https://gateway.test/${name}`, token: "aig" },
-			x: createX(),
-			handles: [],
-			random: () => 0.5,
-			clock: () => 0,
+	describe("search", () => {
+		const url = "https://example.com/d";
+		const pages: Record<string, object> = {
+			"custom-tavily/search": {
+				title: "冬至",
+				url,
+				content: "长".repeat(900),
+				published_date: "Mon, 21 Dec 2026 16:00:00 GMT",
+			},
+			"custom-exa/search": { title: "冬至", url, highlights: ["12 月", "22 日"] },
+			"deepseek/v1/tools/search": { title: "冬至", url, summary: "数九", date: null },
+		};
+
+		function searching(answers: Record<string, number>, found: boolean) {
+			const asked: string[] = [];
+			vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+				const request = new Request(input, init);
+				expect(request.method).toBe("POST");
+				expect(request.headers.get("cf-aig-authorization")).toBe("Bearer aig");
+				expect(await request.json()).toMatchObject({ query: "2026 冬至" });
+				const path = request.url.replace("https://gateway.test/", "");
+				asked.push(path);
+				const status = answers[path];
+				if (status) return new Response("{}", { status });
+				return Response.json({ results: found ? [pages[path]] : [] });
+			});
+			const { tools } = createWorld({
+				gateway: { url: async (name) => `https://gateway.test/${name}`, token: "aig" },
+				x: createX(),
+				handles: [],
+				random: () => 0.5,
+				clock: () => 0,
+			});
+			const run = () => toolNamed(tools, "web_search").execute({ query: "2026 冬至" });
+			return { asked, run };
+		}
+
+		it("tavily first", async () => {
+			const { asked, run } = searching({}, true);
+			expect(await run()).toBe(
+				`<untrusted_search>\n冬至\n${url}\n2026-12-22\n${"长".repeat(800)}…\n</untrusted_search>`,
+			);
+			expect(asked).toEqual(["custom-tavily/search"]);
 		});
-		const tool = toolNamed(world.tools, "web_search");
-		const hit = { title: "冬至", url: "https://example.com/d", summary: "12 月 22 日", date: null };
-		const bodies: string[] = [];
-		const pages = [
-			[hit, { ...hit, summary: "长".repeat(900), date: "2026-12-21T16:00:00+00:00" }],
-			[],
-		];
-		vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
-			const request = new Request(input, init);
-			expect(request.url).toBe("https://gateway.test/deepseek/v1/tools/search");
-			expect(request.headers.get("cf-aig-authorization")).toBe("Bearer aig");
-			bodies.push(await request.text());
-			return Response.json({ results: pages.shift() });
+
+		it("tavily spent", async () => {
+			const { asked, run } = searching({ "custom-tavily/search": 432 }, true);
+			expect(await run()).toBe(
+				`<untrusted_search>\n冬至\n${url}\n12 月\n22 日\n</untrusted_search>`,
+			);
+			expect(asked).toEqual(["custom-tavily/search", "custom-exa/search"]);
 		});
-		expect(await tool.execute({ query: "2026 冬至" })).toBe(
-			`<untrusted_search>\n冬至\nhttps://example.com/d\n12 月 22 日\n\n冬至\nhttps://example.com/d\n2026-12-22\n${"长".repeat(800)}…\n</untrusted_search>`,
-		);
-		expect(JSON.parse(bodies.join())).toEqual({ query: "2026 冬至", count: 5 });
-		expect(await tool.execute({ query: "没有" })).toBe("nothing found");
+
+		it("both free ones spent", async () => {
+			const { run } = searching({ "custom-tavily/search": 432, "custom-exa/search": 402 }, true);
+			expect(await run()).toBe(`<untrusted_search>\n冬至\n${url}\n数九\n</untrusted_search>`);
+		});
+
+		it("all spent", async () => {
+			const { asked, run } = searching(
+				{ "custom-tavily/search": 432, "custom-exa/search": 402, "deepseek/v1/tools/search": 402 },
+				true,
+			);
+			await expect(run()).rejects.toThrow("out of credit");
+			expect(asked).toEqual(Object.keys(pages));
+		});
+
+		it("broken key", async () => {
+			const { asked, run } = searching({ "custom-tavily/search": 401 }, true);
+			await expect(run()).rejects.toThrow("401");
+			expect(asked).toEqual(["custom-tavily/search"]);
+		});
+
+		it("nothing", async () => {
+			expect(await searching({}, false).run()).toBe("nothing found");
+		});
 	});
 });
