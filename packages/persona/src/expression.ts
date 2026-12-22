@@ -1,19 +1,15 @@
 import type { Alertness } from "./body";
 import type { Stage } from "./relationship";
 import type { Tendency } from "./tendency";
-import type { Traits } from "./traits";
 
 export interface GenerationPolicy {
 	temperature: number;
 	reasoning: "none" | "low" | "medium";
-	tier: "fast" | "main";
 	length: { min: number; max: number };
 	maxBubbles: number;
-	because: string[];
 }
 
 export interface ExpressionInput {
-	traits: Traits;
 	openness: number;
 	extraversion: number;
 	alertness: Alertness;
@@ -30,6 +26,7 @@ export interface ExpressionInput {
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+const DROWSY = 0.3;
 const ENGAGEMENT: Record<Tendency, number> = {
 	approach: 1.25,
 	repair: 1.15,
@@ -47,8 +44,7 @@ const STAGE_LENGTH: Record<Stage, number> = {
 };
 
 export function generationPolicy(x: ExpressionInput): GenerationPolicy {
-	const because: string[] = [];
-	const rested = x.alertness === "asleep" ? 0.1 : clamp(1 - x.tiredness / 100, 0.1, 1);
+	const rested = x.alertness === "asleep" ? DROWSY : clamp(1 - x.tiredness / 100, DROWSY, 1);
 	const energy = x.crisis ? Math.max(rested, 0.6) : rested;
 
 	const tonic = (x.arousal + 1) / 2;
@@ -80,29 +76,15 @@ export function generationPolicy(x: ExpressionInput): GenerationPolicy {
 	let reasoning: GenerationPolicy["reasoning"] = "low";
 	if (x.mode === "reactive" || x.alertness === "sleepy" || x.alertness === "asleep") {
 		reasoning = "none";
-		because.push(x.mode === "reactive" ? "reactive mode" : x.alertness);
 	}
 	if (x.stakes || x.crisis) {
 		reasoning = "medium";
-		because.push(x.crisis ? "crisis: user may be in danger" : "user needs care");
 	}
-	const tier =
-		!x.stakes && !x.crisis && (x.alertness === "sleepy" || x.alertness === "asleep")
-			? "fast"
-			: "main";
-
-	because.push(
-		`energy ${round2(energy)}`,
-		`arousal ${round2(x.arousal)}`,
-		`stress ${round2(x.stress)}`,
-	);
 	return {
 		temperature,
 		reasoning,
-		tier,
 		length,
 		maxBubbles,
-		because,
 	};
 }
 

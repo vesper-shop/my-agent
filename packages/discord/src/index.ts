@@ -62,7 +62,7 @@ export function createDiscord(config: DiscordConfig): DiscordAdapter {
 		send: (to, text, quote) =>
 			message(to, { content: text, allowed_mentions: { parse: [] }, ...reply(quote) }),
 		async sticker(to, url, quote) {
-			await file(to, await ofetch(url, { responseType: "blob" }), "sticker.webp", quote);
+			return file(to, await ofetch(url, { responseType: "blob" }), "sticker.webp", quote);
 		},
 		photo: (to, image, quote) => file(to, image, "drawing.jpg", quote),
 		async typing(to) {

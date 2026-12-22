@@ -9,8 +9,6 @@ const status = (id: string, handle: string, at: number) => ({
 	text: `${handle} ${id}`,
 	created_timestamp: at,
 	author: { screen_name: handle },
-	replying_to: null,
-	raw_text: { facets: [] },
 });
 
 function serve(pages: Record<string, object>) {
@@ -30,24 +28,6 @@ afterEach(() => {
 });
 
 describe("x", () => {
-	it("reply and link", async () => {
-		serve({
-			"/2/profile/alice/statuses": {
-				results: [
-					{ ...status("3", "alice", 30), replying_to: { status: "1" } },
-					{ ...status("2", "alice", 20), raw_text: { facets: [{ type: "url" }] } },
-					{ ...status("1", "alice", 10), quote: { id: "0" } },
-				],
-			},
-		});
-		const { posts } = await createX().timeline(["alice"], null);
-		expect(posts.map(({ id, reply, link }) => ({ id, reply, link }))).toEqual([
-			{ id: "1", reply: false, link: true },
-			{ id: "2", reply: false, link: true },
-			{ id: "3", reply: true, link: false },
-		]);
-	});
-
 	it("timeline", async () => {
 		const paths = serve({
 			"/2/profile/alice/statuses": {
@@ -59,8 +39,8 @@ describe("x", () => {
 		});
 		expect(await createX().timeline(["alice", "bob"], "8")).toEqual({
 			posts: [
-				{ id: "10", author: "bob", text: "bob 10", at: 200_000, reply: false, link: false },
-				{ id: "12", author: "alice", text: "alice 12", at: 300_000, reply: false, link: false },
+				{ id: "10", author: "bob", text: "bob 10", at: 200_000 },
+				{ id: "12", author: "alice", text: "alice 12", at: 300_000 },
 			],
 			since: "12",
 		});
@@ -81,10 +61,26 @@ describe("x", () => {
 		const timeline = createX().timeline(["alice", "hidden"], null);
 		await vi.runAllTimersAsync();
 		expect(await timeline).toEqual({
-			posts: [{ id: "5", author: "alice", text: "alice 5", at: 50_000, reply: false, link: false }],
+			posts: [{ id: "5", author: "alice", text: "alice 5", at: 50_000 }],
 			since: "5",
 		});
-		expect(paths.filter((p) => p.startsWith("/2/profile/hidden"))).toHaveLength(4);
+		expect(paths.filter((p) => p.startsWith("/2/profile/hidden"))).toHaveLength(2);
+		vi.useRealTimers();
+	});
+
+	it("one broken account", async () => {
+		vi.useFakeTimers();
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		vi.stubGlobal("fetch", async (input: string | URL | Request) =>
+			new Request(input).url.includes("/alice/")
+				? Response.json({ results: [status("5", "alice", 50)] })
+				: new Response("down", { status: 500 }),
+		);
+		const timeline = createX().timeline(["alice", "bob"], null);
+		await vi.runAllTimersAsync();
+		expect(await timeline).toMatchObject({ posts: [{ id: "5" }], since: "5" });
+		expect(warn).toHaveBeenCalledWith("X accounts not read", 1);
+		warn.mockRestore();
 		vi.useRealTimers();
 	});
 

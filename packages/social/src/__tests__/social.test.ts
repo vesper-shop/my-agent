@@ -88,6 +88,13 @@ describe("social", () => {
 		expect(calls).toEqual(["channel 今天的猫很乖"]);
 	});
 
+	it("past midnight", async () => {
+		const { tweet, tick } = setup(judge({}, []), null);
+		await tweet("傍晚去河边走了一圈，风里有桂花味");
+		tick(14.5 * HOUR);
+		expect(await tweet("睡不着")).toContain("one a day");
+	});
+
 	it("one own post a day", async () => {
 		const { tweet, tick, calls } = setup(judge({}, []), null);
 		expect(await tweet("傍晚去河边走了一圈，风里有桂花味")).toBe(
@@ -226,7 +233,7 @@ describe("review", () => {
 
 	it("holds what repeats her recent posts", async () => {
 		const states: State[] = [];
-		const { tweet, run, tick, ask } = setup(judge({ repeat: 0.8 }, states), null);
+		const { social, tweet, run, tick, ask } = setup(judge({ repeat: 0.8 }, states), null);
 		expect(await tweet("下雨天一个人去吃面，老板多给了一勺猪油渣")).toContain("posted");
 		expect(states[0]).toMatchObject({ before: "" });
 		tick(25 * HOUR);
@@ -236,6 +243,10 @@ describe("review", () => {
 		expect(await run("channel_post", { text: "你让我发的那碗面" })).toBe("posted in the channel");
 		ask(false);
 		tick(25 * HOUR);
+		expect(social.recent()).toEqual([
+			"你让我发的那碗面",
+			"下雨天一个人去吃面，老板多给了一勺猪油渣",
+		]);
 		await tweet("今天打游戏输了三把");
 		expect(states[3]).toMatchObject({
 			before: "- 你让我发的那碗面\n- 下雨天一个人去吃面，老板多给了一勺猪油渣",

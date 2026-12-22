@@ -16,7 +16,7 @@ const MEMO_LIMIT = 150;
 const RECALL_LIMIT = 5;
 const RECALL_THRESHOLD = 0.6;
 
-const SCHEMA = `CREATE TABLE IF NOT EXISTS memos (id INTEGER PRIMARY KEY, content TEXT NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL)`;
+const SCHEMA = `CREATE TABLE IF NOT EXISTS memos (id INTEGER PRIMARY KEY, content TEXT NOT NULL, expires_at INTEGER NOT NULL)`;
 
 const IdRow = v.tuple([v.object({ id: v.number() })]);
 const MemoRows = v.array(v.object({ id: v.number(), content: v.string() }));
@@ -108,15 +108,13 @@ export function createLasting({ sql, clock, timezone, nowledge, decide }: Lastin
 				ttl_hours: v.pipe(v.number(), v.minValue(1), v.maxValue(72)),
 			}),
 			async ({ content, ttl_hours }) => {
-				const now = clock();
 				const [row] = v.parse(
 					IdRow,
 					sql
 						.exec(
-							"INSERT INTO memos (content, created_at, expires_at) VALUES (?, ?, ?) RETURNING id",
+							"INSERT INTO memos (content, expires_at) VALUES (?, ?) RETURNING id",
 							content,
-							now,
-							now + ttl_hours * HOUR,
+							clock() + ttl_hours * HOUR,
 						)
 						.toArray(),
 				);

@@ -1,13 +1,12 @@
 import type { Notice } from "@my-agent/events";
-import { recall, type Diary } from "@my-agent/memory";
 import { feel, hunger, type Meter } from "@my-agent/rice";
-import { HOUR, zone } from "@my-agent/core";
+import { HOUR, living, zone } from "@my-agent/core";
 import { sample, type Post, type Story, type X } from "@my-agent/world";
 import { sharing } from "./rhythm";
 
 const EVERY_MS = 3 * HOUR;
 
-export type Arrive = (notices: Notice[], wake: boolean) => Promise<void>;
+export type Arrive = (notices: Notice[]) => Promise<void>;
 
 export interface Memo {
 	text(key: string): Promise<string | null>;
@@ -42,7 +41,7 @@ export function timeline({ x, handles, curious, pick, arrive }: TimelineOptions)
 				await memo.text("since"),
 			);
 			if (since !== null) await memo.put("since", since);
-			await arrive(await pick(posts), true);
+			await arrive(await pick(posts));
 		},
 	};
 }
@@ -53,7 +52,7 @@ function daily(
 	ready: (now: number) => Promise<boolean>,
 	run: (now: number) => Promise<void>,
 ): Feed {
-	const { day } = zone(timezone);
+	const { day } = living(timezone);
 	return {
 		kind,
 		name: null,
@@ -84,43 +83,22 @@ export function paper(options: PaperOptions): Feed {
 		() => options.curious(),
 		async () => {
 			const { stories } = await options.daily();
-			await options.arrive(await options.pick(stories), true);
-		},
-	);
-}
-
-export interface ReminisceOptions {
-	reminisce: () => Diary | null;
-	awake: () => Promise<boolean>;
-	arrive: Arrive;
-	timezone: string;
-}
-
-export function reminisce(options: ReminisceOptions): Feed {
-	return daily(
-		"reminisce",
-		options.timezone,
-		() => options.awake(),
-		async (now) => {
-			const diary = options.reminisce();
-			if (!diary) return;
-			await options.arrive(
-				[{ id: `diary:${diary.day}`, text: recall(diary), at: now, quiet: false }],
-				false,
-			);
+			await options.arrive(await options.pick(stories));
 		},
 	);
 }
 
 export interface ShareOptions {
 	open: () => string[];
+	recent: () => string[];
 	awake: () => Promise<boolean>;
 	arrive: Arrive;
 	timezone: string;
 }
 
 export function share(options: ShareOptions): Feed {
-	const { day, minutes } = zone(options.timezone);
+	const { day } = living(options.timezone);
+	const { minutes } = zone(options.timezone);
 	return daily(
 		"share",
 		options.timezone,
@@ -131,17 +109,23 @@ export function share(options: ShareOptions): Feed {
 		async (now) => {
 			const open = options.open();
 			if (!open.length) return;
-			await options.arrive(
-				[
-					{
-						id: `share:${day(now)}`,
-						text: `（今天还没自己发过帖：${open.join("、")}。想想今天有没有想让别人看到的，有就发一条，没有就算了，也不用跟ta提。）`,
-						at: now,
-						quiet: true,
-					},
-				],
-				true,
-			);
+			const recent = options.recent();
+			await options.arrive([
+				{
+					id: `share:${day(now)}`,
+					text: [
+						`（今天还没自己发过帖：${open.join("、")}。`,
+						...(recent.length
+							? [
+									`最近发过的：\n${recent.map((text) => `- ${text}`).join("\n")}`,
+									"这次写点上面没有的，题材、心情和写法都换一换。",
+								]
+							: []),
+						"有想让别人看到的就发一条，没有就算了，也不用跟ta提。）",
+					].join("\n"),
+					at: now,
+				},
+			]);
 		},
 	);
 }
@@ -162,17 +146,13 @@ export function appetite(meter: Meter, arrive: Arrive, stamp: (at: number) => st
 			await memo.put("hungry", hungry);
 			if (!hungry || told) return;
 			const now = Date.now();
-			await arrive(
-				[
-					{
-						id: `hungry:${meter.id}:${now}`,
-						text: hunger(meter.food, left),
-						at: now,
-						quiet: false,
-					},
-				],
-				true,
-			);
+			await arrive([
+				{
+					id: `hungry:${meter.id}:${now}`,
+					text: hunger(meter.food, left),
+					at: now,
+				},
+			]);
 		},
 	};
 }

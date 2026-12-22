@@ -128,6 +128,7 @@ describe("pi extensions", () => {
 			clock: Date.now,
 			random: () => 0.5,
 		});
+		const observe = vi.spyOn(persona, "observe");
 		let settled = 0;
 		const registry = createRegistry();
 		registry.install(
@@ -165,6 +166,7 @@ describe("pi extensions", () => {
 		expect(reactions).toEqual([["like", 470]]);
 		expect(said).toEqual([]);
 		expect(last).toEqual([expect.stringContaining(UNSENT)]);
+		expect(observe).toHaveBeenCalledWith({ kind: "rest" });
 		expect(settled).toBe(1);
 	});
 

@@ -126,7 +126,8 @@ export function personaExtension(persona: Persona, settle: () => void) {
 					if (!v.is(Reminded, items)) return { kind: "continue", continue: UNSENT };
 					console.warn("Turn ended in text again; it was not sent");
 				},
-				afterRun() {
+				async afterRun() {
+					await persona.observe({ kind: "rest" });
 					settle();
 				},
 			}),

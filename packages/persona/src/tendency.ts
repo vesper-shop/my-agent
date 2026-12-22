@@ -25,6 +25,7 @@ const TENDENCY: Record<OccEmotion, Tendency> = {
 	pride: "approach",
 	gratification: "approach",
 	satisfaction: "approach",
+	longing: "approach",
 	relief: "attend",
 	anger: "confront",
 	reproach: "confront",

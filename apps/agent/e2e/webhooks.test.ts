@@ -287,6 +287,17 @@ describe("telegram webhook", () => {
 		});
 	});
 
+	it("memory outage", async () => {
+		const before = sent("/sendMessage").length;
+		const searches = mock.tools.length;
+		mock.memory.down = true;
+		expect((await telegramUpdate(run + 5, 42, "记得我吗")).status).toBe(200);
+		await waitFor(() => mock.tools.length >= searches + 3, 20_000);
+		mock.memory.down = false;
+		await waitFor(() => sent("/sendMessage").length > before, 30_000);
+		expect(bodies("/sendMessage").at(-1).text).toContain("记得我吗");
+	});
+
 	it("status names the model that answered", async () => {
 		const before = sent("/sendMessage").length;
 		await telegram({

@@ -7,6 +7,7 @@ import * as v from "valibot";
 export const Heard = v.object({
 	text: v.string(),
 	addressed: v.boolean(),
+	from: v.nullable(v.string()),
 	at: v.nullable(v.object({ chat: v.string(), messageId: v.string() })),
 });
 export type Heard = v.InferOutput<typeof Heard>;
@@ -47,10 +48,17 @@ export function createIntake(options: IntakeOptions) {
 			if (event === null) return;
 			events.push(event);
 			if (message.kind === "text" && message.direct) await options.weigh(event.id, event.text);
-			await persona.observe({ kind: "user", text: event.text });
+			const from = message.kind === "reaction" ? null : message.from;
+			const addressed = message.kind === "reaction" || message.addressed;
+			if (from === null && addressed && message.kind !== "post")
+				await persona.observe({
+					kind: "user",
+					text: message.kind === "reaction" ? "" : message.text,
+				});
 			await options.perceive(event.id, {
 				text: event.text,
-				addressed: message.kind === "reaction" || message.addressed,
+				addressed,
+				from,
 				at:
 					message.kind === "reaction" || event.chat === null
 						? null
@@ -58,13 +66,20 @@ export function createIntake(options: IntakeOptions) {
 			});
 			await options.tick();
 		},
-		async perceive({ text, addressed, at }: Heard) {
-			const perceived = await persona.perceive({ text, recent: options.recent(), addressed });
+		async perceive({ text, addressed, from, at }: Heard) {
+			const perceived = await persona.perceive({
+				text,
+				recent: options.recent(),
+				addressed,
+				from,
+			});
 			if (perceived === null || perceived.reply)
 				await options.wake(perceived !== null && perceived.risk ? 0 : options.delay());
 			if (perceived !== null && perceived.gesture && at)
 				await conversation.reactTo(at.chat, at.messageId, perceived.gesture);
 		},
-		missed: () => options.wake(options.delay()),
+		async missed({ addressed }: Heard) {
+			if (addressed) await options.wake(options.delay());
+		},
 	};
 }

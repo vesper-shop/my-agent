@@ -2,7 +2,7 @@ import type { Notice } from "@my-agent/events";
 import type { Post, Story } from "@my-agent/world";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { appetite, paper, reminisce, share, timeline, type Memo } from "#companion/sources";
+import { appetite, paper, share, timeline, type Memo } from "#companion/sources";
 
 const TZ = "Asia/Shanghai";
 const LATE = Date.UTC(2026, 11, 1, 15, 30);
@@ -22,18 +22,18 @@ function memory() {
 }
 
 function inbox() {
-	const arrived: { notices: Notice[]; wake: boolean }[] = [];
+	const arrived: { notices: Notice[] }[] = [];
 	return {
 		arrived,
-		arrive: async (notices: Notice[], wake: boolean) => {
-			arrived.push({ notices, wake });
+		arrive: async (notices: Notice[]) => {
+			arrived.push({ notices });
 		},
 	};
 }
 
-const post: Post = { id: "1", author: "a", text: "hi", at: 1, reply: false, link: false };
+const post: Post = { id: "1", author: "a", text: "hi", at: 1 };
 const story: Story = { id: "s", title: "t", summary: "", source: "x", url: "https://a", at: 1 };
-const notice: Notice = { id: "n", text: "seen", at: 1, quiet: true };
+const notice: Notice = { id: "n", text: "seen", at: 1 };
 
 beforeEach(() => {
 	vi.useFakeTimers();
@@ -73,10 +73,7 @@ describe("timeline", () => {
 		await feed.read(memo);
 		expect(calls).toEqual([null, "9"]);
 		expect(values.get("since")).toBe("9");
-		expect(arrived).toEqual([
-			{ notices: [notice], wake: true },
-			{ notices: [notice], wake: true },
-		]);
+		expect(arrived).toEqual([{ notices: [notice] }, { notices: [notice] }]);
 	});
 });
 
@@ -97,33 +94,8 @@ describe("daily feeds", () => {
 		expect(await feed.due(LATE, memo)).toBe(true);
 		await feed.read(memo);
 		expect(values.get("day")).toBe("2026-12-01");
-		expect(await feed.due(LATE, memo)).toBe(false);
-		expect(arrived).toEqual([{ notices: [{ ...notice, id: "s" }], wake: true }]);
-	});
-
-	it("reminisce recalls a diary quietly and skips days without one", async () => {
-		const { memo } = memory();
-		const { arrived, arrive } = inbox();
-		let diary: { day: string; text: string; ago: number } | null = null;
-		const feed = reminisce({
-			reminisce: () => diary,
-			awake: async () => true,
-			arrive,
-			timezone: TZ,
-		});
-		expect(await feed.due(LATE, memo)).toBe(true);
-		await feed.read(memo);
-		expect(arrived).toEqual([]);
-		diary = { day: "2025-12-01", text: "snow", ago: 365 };
-		await feed.read(memo);
-		expect(arrived).toEqual([
-			{
-				notices: [
-					{ id: "diary:2025-12-01", text: expect.stringContaining("snow"), at: LATE, quiet: false },
-				],
-				wake: false,
-			},
-		]);
+		expect(await feed.due(LATE + 3_600_000, memo)).toBe(false);
+		expect(arrived).toEqual([{ notices: [{ ...notice, id: "s" }] }]);
 	});
 
 	it("share waits for its hour, open places and waking", async () => {
@@ -133,6 +105,7 @@ describe("daily feeds", () => {
 		let awake = false;
 		const feed = share({
 			open: () => open,
+			recent: () => ["rainy noodles"],
 			awake: async () => awake,
 			arrive,
 			timezone: TZ,
@@ -145,9 +118,12 @@ describe("daily feeds", () => {
 		expect(arrived).toEqual([
 			{
 				notices: [
-					{ id: "share:2026-12-01", text: expect.stringContaining("X"), at: LATE, quiet: true },
+					{
+						id: "share:2026-12-01",
+						text: expect.stringMatching(/X[^]*- rainy noodles/),
+						at: LATE,
+					},
 				],
-				wake: true,
 			},
 		]);
 		open = [];
@@ -185,10 +161,8 @@ describe("appetite", () => {
 						id: `hungry:deepseek:${LATE}`,
 						text: expect.stringContaining("2 元"),
 						at: LATE,
-						quiet: false,
 					},
 				],
-				wake: true,
 			},
 		]);
 		hungry = false;

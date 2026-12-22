@@ -36,7 +36,6 @@ export interface Sample {
 	lengthMax: number;
 	maxBubbles: number;
 	reasoning: string;
-	tier: string;
 	stakes: boolean;
 	userP: number;
 	userConfidence: number;
@@ -126,8 +125,8 @@ export function simulate(options: {
 		} else if ("notice" in ev) s = engine.notice(s, ev.notice);
 		else if ("companion" in ev) s = engine.companionMessage(e, s);
 		else if ("heartbeat" in ev) {
-			const r = engine.heartbeat(e, s, roll());
-			s = r.snapshot;
+			const r = engine.heartbeat(e, engine.wake(s), false, roll());
+			s = engine.reached(r.snapshot);
 			run.beats.push({ at: ev.at, act: r.beat.act, reason: r.beat.act ? "open" : r.beat.reason });
 		} else if ("reflect" in ev) {
 			const reflected = engine.reflect(e, s, ev.reflect);
@@ -162,7 +161,6 @@ export function simulate(options: {
 			lengthMax: p.length.max,
 			maxBubbles: p.maxBubbles,
 			reasoning: p.reasoning,
-			tier: p.tier,
 			stakes: engine.stakes(s),
 			userP: v.userState.p,
 			userConfidence: v.userConfidence,

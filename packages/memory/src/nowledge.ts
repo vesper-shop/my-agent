@@ -13,7 +13,6 @@ export interface Recalled {
 	id: string;
 	title: string | null;
 	content: string;
-	relevance: number;
 }
 
 export interface NewMemory {
@@ -51,7 +50,6 @@ const Search = v.pipe(
 				memory_id: v.string(),
 				title: v.nullable(v.string()),
 				content: v.string(),
-				relevance_score: v.number(),
 			}),
 		),
 	}),
@@ -89,7 +87,6 @@ export function createNowledge({ url, apiKey, space, source }: NowledgeOptions):
 			id: r.memory_id,
 			title: r.title,
 			content: r.content,
-			relevance: r.relevance_score,
 		}));
 
 	return {

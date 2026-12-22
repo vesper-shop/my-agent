@@ -1,5 +1,5 @@
-import { zone } from "@my-agent/core";
-import { advanceAffect, appraise, type ActiveEmotion, type Appraisal } from "./affect";
+import { HOUR, living } from "@my-agent/core";
+import { advanceAffect, appraise, longing, type ActiveEmotion, type Appraisal } from "./affect";
 import {
 	advanceBody,
 	alertness,
@@ -10,7 +10,7 @@ import {
 	type Body,
 } from "./body";
 import type { Character } from "./character";
-import { advanceDrives, satisfy, type Drive, type Drives } from "./drives";
+import { advanceDrives, release, satisfy, type Drive, type Drives } from "./drives";
 import { newLedger, proactiveGate, type ProactiveLedger } from "./proactive";
 import { dynamicSection, since, stableSection } from "./prompt";
 import type { Momentum } from "./reward";
@@ -33,8 +33,9 @@ import {
 	rezone,
 } from "./user";
 
+export type Reach = "urge" | "safety";
+
 export interface Snapshot {
-	version: 2;
 	at: number;
 	mood: Pad;
 	emotions: ActiveEmotion[];
@@ -47,7 +48,7 @@ export interface Snapshot {
 	user: UserModel;
 	signals: Signal[];
 	evolved: { text: string; day: string }[];
-	turn: { appraisals: number; bubbles: number; unread: boolean };
+	turn: { appraisals: number; bubbles: number; unread: boolean; reaching: Reach | null };
 }
 
 export interface Engine {
@@ -58,17 +59,8 @@ export interface Engine {
 	theirs: string;
 }
 
-export type Stored =
-	| Snapshot
-	| (Omit<Snapshot, "version" | "user"> & { version: 1; user: Omit<UserModel, "zone"> });
-
-export function upgrade(e: Engine, stored: Stored, now: number): Snapshot {
-	const s: Snapshot =
-		stored.version === 1
-			? { ...stored, version: 2, user: { ...stored.user, zone: e.character.timezone } }
-			: stored;
-	return s.user.zone === e.theirs ? s : { ...s, user: rezone(s.user, e.theirs, now) };
-}
+export const localized = (e: Engine, s: Snapshot, now: number): Snapshot =>
+	s.user.zone === e.theirs ? s : { ...s, user: rezone(s.user, e.theirs, now) };
 
 export interface View {
 	alertness: Alertness;
@@ -81,12 +73,11 @@ export interface View {
 }
 
 const MAX_EVOLVED = 15;
-const FRESH_TURN = { appraisals: 0, bubbles: 0, unread: false };
+const FRESH_TURN = { appraisals: 0, bubbles: 0, unread: false, reaching: null };
 
 export function initial(e: Engine, now: number): Snapshot {
-	const day = zone(e.character.timezone).day(now);
+	const day = living(e.character.timezone).day(now);
 	return {
-		version: 2,
 		at: now,
 		mood: { ...e.traits.home },
 		emotions: [],
@@ -114,6 +105,7 @@ export function advance(e: Engine, s: Snapshot, now: number): Snapshot {
 		now,
 		e.gaussian,
 		contagion,
+		(at) => longing(at - s.relationship.lastContact, s.relationship.intimacy, e.traits),
 	);
 	return {
 		...s,
@@ -154,7 +146,7 @@ export function userMessage(e: Engine, s: Snapshot, text: string): Snapshot {
 		drives: satisfy(s.drives, "connection", 0.15),
 		relationship: contact(s.relationship, s.at),
 		ledger: { ...s.ledger, awaitingReply: false, crisisCheckIn: false },
-		turn: { ...s.turn, unread: true },
+		turn: { ...s.turn, unread: true, reaching: null },
 		signals: signals(s.user, { length: text.length, localHour: hour }),
 		user: recordUserMessage(s.user, text.length, hour, s.at),
 	};
@@ -162,11 +154,28 @@ export function userMessage(e: Engine, s: Snapshot, text: string): Snapshot {
 
 export const wake = (s: Snapshot): Snapshot => ({
 	...s,
-	turn: { ...FRESH_TURN, unread: s.turn.unread },
+	turn: { ...FRESH_TURN, unread: s.turn.unread, reaching: s.turn.reaching },
 });
 
+export const rest = (s: Snapshot): Snapshot => ({ ...s, turn: { ...s.turn, reaching: null } });
+
+export function reached(s: Snapshot): Snapshot {
+	const ledger = { ...s.ledger, awaitingReply: true };
+	if (s.turn.reaching === "safety")
+		return rest({ ...s, ledger: { ...ledger, crisisCheckIn: true } });
+	if (s.turn.reaching === "urge")
+		return rest({ ...s, ledger: { ...ledger, sentToday: ledger.sentToday + 1 } });
+	return s;
+}
+
+const SPEAKING_SATISFIES = 0.05;
+
 export function companionMessage(e: Engine, s: Snapshot): Snapshot {
-	return { ...s, body: spend(s.body, e.traits, stakes(s)) };
+	return {
+		...s,
+		body: spend(s.body, e.traits, stakes(s)),
+		drives: satisfy(s.drives, "expression", SPEAKING_SATISFIES),
+	};
 }
 
 const APPRAISAL_SCALE = 0.8;
@@ -218,7 +227,7 @@ export function sensed(
 	s: Snapshot,
 	x: Sensed,
 ): { snapshot: Snapshot; added: string[]; delta: number | null } {
-	const noticed = notice(s, x.perception);
+	const noticed = x.perception === null ? s : notice(s, x.perception);
 	return x.appraisal
 		? felt(e, noticed, x.appraisal)
 		: { snapshot: noticed, added: [], delta: null };
@@ -243,7 +252,8 @@ export function bubble(
 	chars: number,
 ): { snapshot: Snapshot; pace: Pace } | null {
 	if (s.turn.bubbles >= policy(e, s).maxBubbles) return null;
-	const snapshot = { ...companionMessage(e, s), turn: { ...s.turn, bubbles: s.turn.bubbles + 1 } };
+	const spoken = reached(companionMessage(e, s));
+	const snapshot = { ...spoken, turn: { ...spoken.turn, bubbles: s.turn.bubbles + 1 } };
 	const opening = s.turn.bubbles === 0;
 	const last = s.user.lastMessageAt;
 	return {
@@ -271,7 +281,7 @@ export function sleepFor(s: Snapshot, hours: number): { snapshot: Snapshot; unti
 	return { snapshot: { ...s, body: { ...s.body, sleepUntil: until } }, until };
 }
 
-export type Beat = { act: true; prompt: string } | { act: false; reason: string };
+export type Beat = { act: true; safety: boolean; prompt: string } | { act: false; reason: string };
 
 const LOW_MOOD = 0.25;
 
@@ -284,6 +294,7 @@ const WHY: Record<Drive, string> = {
 export function heartbeat(
 	e: Engine,
 	s: Snapshot,
+	away: boolean,
 	roll: number,
 ): { snapshot: Snapshot; beat: Beat } {
 	const last = s.user.lastMessageAt;
@@ -295,9 +306,10 @@ export function heartbeat(
 				beat: { act: false, reason: "crisis: only the safety check-in may speak" },
 			};
 		return {
-			snapshot: wake({ ...s, ledger: { ...s.ledger, crisisCheckIn: true, awaitingReply: true } }),
+			snapshot: { ...s, turn: { ...s.turn, reaching: "safety" } },
 			beat: {
 				act: true,
+				safety: true,
 				prompt:
 					"（对方之前流露过危险信号，之后一直没有消息。轻轻地问候一下，确认对方是否安全，并再次留下求助渠道；不要施压。）",
 			},
@@ -305,22 +317,25 @@ export function heartbeat(
 	}
 	const gate = proactiveGate({
 		alertness: view(e, s).alertness,
+		away,
 		drives: s.drives,
 		chance: e.traits.proactiveChance,
 		ledger: s.ledger,
-		day: zone(e.character.timezone).day(s.at),
+		day: living(e.character.timezone).day(s.at),
 		roll,
 	});
 	if (!gate.open)
 		return { snapshot: { ...s, ledger: gate.ledger }, beat: { act: false, reason: gate.reason } };
 	return {
-		snapshot: wake({
+		snapshot: {
 			...s,
-			ledger: { ...gate.ledger, sentToday: gate.ledger.sentToday + 1, awaitingReply: true },
-			drives: satisfy(s.drives, gate.drive, 0.4),
-		}),
+			ledger: gate.ledger,
+			drives: release(s.drives),
+			turn: { ...s.turn, reaching: "urge" },
+		},
 		beat: {
 			act: true,
+			safety: false,
 			prompt: `（没有新消息，上次聊天是${since(s.at - s.relationship.lastContact)}前。${s.mood.p < e.traits.home.p - LOW_MOOD ? "你心情不太好，想找ta说说话，撒个娇也行" : WHY[gate.drive]}。可以说说今天在忙的事、遇到的事、刷到的有意思的东西，或者接着上次的话题；如果现在开口自然，就用 send 说点什么；不合适就什么都不发。）`,
 		},
 	};
@@ -345,7 +360,7 @@ export interface Reflection {
 }
 
 export function reflect(e: Engine, s: Snapshot, r: Reflection): Snapshot | null {
-	const day = zone(e.character.timezone).day(s.at);
+	const day = living(e.character.timezone).day(s.at);
 	if (s.relationship.reflected === day) return null;
 	const change = r.change.trim();
 	return {
@@ -355,15 +370,19 @@ export function reflect(e: Engine, s: Snapshot, r: Reflection): Snapshot | null 
 	};
 }
 
+const LINGERING_MS = 3 * HOUR;
+
+const recentSignals = (s: Snapshot) =>
+	s.user.lastMessageAt !== null && s.at - s.user.lastMessageAt < LINGERING_MS ? s.signals : [];
+
 export function stakes(s: Snapshot): boolean {
-	const recent = s.user.recent.at(-1);
-	const distressed =
-		recent &&
-		s.at - recent.at < 3 * 3_600_000 &&
-		recent.emotions.some((x) => DISTRESS.has(x.label) && x.intensity >= 0.6);
+	const distressed = s.user.recent.some(
+		({ at, emotions }) =>
+			s.at - at < LINGERING_MS && emotions.some((x) => DISTRESS.has(x.label) && x.intensity >= 0.6),
+	);
 	const low =
 		predictBelief(s.user.belief, s.at).pad.p < -0.3 && confidence(s.user.belief, s.at) > 0.3;
-	return Boolean(distressed) || low || s.signals.includes("much_shorter") || crisis(s);
+	return distressed || low || recentSignals(s).includes("much_shorter") || crisis(s);
 }
 
 const DISTRESS = new Set([
@@ -379,7 +398,6 @@ const DISTRESS = new Set([
 export function policy(e: Engine, s: Snapshot): GenerationPolicy {
 	const v = view(e, s);
 	return generationPolicy({
-		traits: e.traits,
 		openness: e.character.ocean.O,
 		extraversion: e.character.ocean.E,
 		alertness: v.alertness,
@@ -418,7 +436,7 @@ export function turn(e: Engine, s: Snapshot): Turn {
 		user: s.user,
 		userConfidence: v.userConfidence,
 		userState: v.userState,
-		signals: s.signals,
+		signals: recentSignals(s),
 		crisis: crisis(s),
 		unread: e.senses && s.turn.unread,
 	});

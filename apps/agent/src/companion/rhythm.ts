@@ -1,8 +1,8 @@
-import { DAWN, type Life } from "@my-agent/life";
-import type { Memory } from "@my-agent/memory";
+import type { Life } from "@my-agent/life";
+import { recall, type Memory } from "@my-agent/memory";
 import type { Plans } from "@my-agent/plans";
 import type { Persona } from "@my-agent/persona";
-import { MINUTE, zone } from "@my-agent/core";
+import { DAWN, MINUTE, zone } from "@my-agent/core";
 import { outlook } from "@my-agent/world";
 import type { Arrive } from "#companion/sources";
 
@@ -42,8 +42,7 @@ export function createRhythm({
 		const prompt = await reading;
 		if (!prompt) return;
 		const now = Date.now();
-		await persona.observe({ kind: "wake" });
-		await arrive([{ id: `${kind}:${now}`, text: prompt, at: now, quiet: false }], true);
+		await arrive([{ id: `${kind}:${now}`, text: prompt, at: now }]);
 	}
 
 	return {
@@ -57,32 +56,32 @@ export function createRhythm({
 			await resume();
 			if (life.due()) {
 				const plan = life.plan(await weather());
-				await arrive([{ id: `plan:${now}`, text: plan, at: now, quiet: true }], true);
+				await arrive([{ id: `plan:${now}`, text: plan, at: now }]);
 			}
 			const surprise = life.happen();
-			if (surprise)
-				await arrive([{ id: `life:${now}`, text: surprise, at: now, quiet: false }], true);
-			const beat = await persona.heartbeat();
+			if (surprise) await arrive([{ id: `life:${now}`, text: surprise, at: now }]);
+			const beat = await persona.heartbeat(life.away());
 			if (!beat.act) console.info("Heartbeat held", beat.reason);
-			else
-				await arrive([{ id: `heartbeat:${now}`, text: beat.prompt, at: now, quiet: false }], true);
+			else {
+				const diary = beat.safety ? null : memory.reminisce();
+				await arrive([
+					{ id: `heartbeat:${now}`, text: beat.prompt, at: now },
+					...(diary === null ? [] : [{ id: `diary:${now}`, text: recall(diary), at: now }]),
+				]);
+			}
 			return { rescheduleAt: now + HEARTBEAT_MS };
 		},
 		async night() {
 			const now = Date.now();
 			const diary = await memory.nightly();
 			if (diary)
-				await arrive(
-					[
-						{
-							id: `night:${now}`,
-							text: `${diary}\n然后用 reflect 回顾这几天你们的关系，和你自己的变化。`,
-							at: now,
-							quiet: true,
-						},
-					],
-					true,
-				);
+				await arrive([
+					{
+						id: `night:${now}`,
+						text: `${diary}\n然后用 reflect 回顾这几天你们的关系，和你自己的变化。`,
+						at: now,
+					},
+				]);
 			return { rescheduleAt: nextNight(now + MINUTE) };
 		},
 		plan: () => due("plan", plans.due()),

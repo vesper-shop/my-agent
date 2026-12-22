@@ -1,4 +1,4 @@
-import { MINUTE, minutesOf, tool, zone, type Tool } from "@my-agent/core";
+import { living, MINUTE, sinceDawn, tool, type Tool } from "@my-agent/core";
 import * as v from "valibot";
 import { PHONES, type Store } from "./store";
 
@@ -34,8 +34,8 @@ const Block = v.object({
 function ordered(blocks: v.InferOutput<typeof Block>[]) {
 	let end = 0;
 	for (const b of blocks) {
-		if (minutesOf(b.start) < end || minutesOf(b.end) <= minutesOf(b.start)) return false;
-		end = minutesOf(b.end);
+		if (sinceDawn(b.start) < end || sinceDawn(b.end) <= sinceDawn(b.start)) return false;
+		end = sinceDawn(b.end);
 	}
 	return true;
 }
@@ -46,7 +46,7 @@ export function lifeTools(
 	timezone: string,
 	random: () => number,
 ): Tool[] {
-	const local = zone(timezone);
+	const local = living(timezone);
 	return [
 		tool(
 			"plan_day",
@@ -59,13 +59,13 @@ export function lifeTools(
 					throw new Error("Blocks must be in order, each ending after it starts");
 				const now = clock();
 				const day = local.day(now);
-				const midnight = now - local.minutes(now) * MINUTE;
+				const dawn = now - local.minutes(now) * MINUTE;
 				store.plan(
 					day,
 					KEEP_DAYS,
 					planned.map((b) => {
-						const length = minutesOf(b.end) - minutesOf(b.start);
-						const at = midnight + (minutesOf(b.start) + Math.floor(random() * length)) * MINUTE;
+						const length = sinceDawn(b.end) - sinceDawn(b.start);
+						const at = dawn + (sinceDawn(b.start) + Math.floor(random() * length)) * MINUTE;
 						return { ...b, surprise: random() < CHANCE && at > now ? at : null };
 					}),
 				);

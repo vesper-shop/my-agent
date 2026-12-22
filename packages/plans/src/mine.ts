@@ -1,4 +1,4 @@
-import { DAY, tool, zone, type Sql, type Tool } from "@my-agent/core";
+import { DAY, MINUTE, tool, zone, type Sql, type Tool } from "@my-agent/core";
 import * as v from "valibot";
 
 export interface MineOptions {
@@ -22,6 +22,7 @@ export function createMine({ sql, clock, timezone, theirs, changed }: MineOption
 		`CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, note TEXT NOT NULL, at INTEGER NOT NULL, repeat TEXT NOT NULL CHECK (repeat IN ('once', 'daily', 'weekly')))`,
 	);
 	const local = zone(timezone).time;
+	const { minutes } = zone(theirs);
 	const list = () =>
 		v.parse(Rows, sql.exec("SELECT id, note, at, repeat FROM tasks ORDER BY at").toArray());
 
@@ -82,7 +83,9 @@ export function createMine({ sql, clock, timezone, theirs, changed }: MineOption
 				if (t.repeat === "once") sql.exec("DELETE FROM tasks WHERE id = ?", t.id);
 				else {
 					const period = PERIOD[t.repeat];
-					const next = t.at + Math.ceil((now - t.at + 1) / period) * period;
+					const later = t.at + Math.ceil((now - t.at + 1) / period) * period;
+					const drift = ((minutes(later) - minutes(t.at) + 2160) % 1440) - 720;
+					const next = later - drift * MINUTE;
 					sql.exec("UPDATE tasks SET at = ? WHERE id = ?", next, t.id);
 				}
 			}

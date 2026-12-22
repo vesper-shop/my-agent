@@ -1,4 +1,4 @@
-import { zone } from "@my-agent/core";
+import { living } from "@my-agent/core";
 import type { Act, Ledger } from "./ledger";
 import { today } from "./limits";
 
@@ -17,7 +17,7 @@ export function createQuota(
 	clock: () => number,
 	timezone: string,
 ): Quota {
-	const { day, time } = zone(timezone);
+	const { day, time } = living(timezone);
 	const free = (kinds: Act[]) => {
 		const last = ledger.last(kinds);
 		return last === null || !today(last, clock(), day);

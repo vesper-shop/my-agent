@@ -43,7 +43,7 @@ export function channelTools({
 					text,
 					own: !requested,
 				});
-				if (held) return declined("posted", `${held}. Let it go, or say it differently`);
+				if (held) return declined("posted", `${held}. Write a different one, or let it go`);
 				const { id: posted, refused: no } = await post(text, image);
 				if (posted === null) return turnedDown("posted", no);
 				ledger.record("channel", posted, clock(), requested, text);

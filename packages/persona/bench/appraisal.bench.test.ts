@@ -39,6 +39,7 @@ const AS_LABEL: Record<OccEmotion, Label> = {
 	hate: "disgust",
 	surprise: "surprise",
 	boredom: "boredom",
+	longing: "sadness",
 };
 
 export function toAppraisal(e: Event): Appraisal {

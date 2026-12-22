@@ -89,7 +89,7 @@ const last = () => calls.at(-1);
 describe("nowledge", () => {
 	it("search", async () => {
 		expect(await nowledge.search("猫".repeat(600), 5, 0.6)).toEqual([
-			{ id: "m1", title: null, content: "猫叫团子", relevance: 0.8 },
+			{ id: "m1", title: null, content: "猫叫团子" },
 		]);
 		expect(last()).toEqual({
 			name: "memory_search",
@@ -105,7 +105,7 @@ describe("nowledge", () => {
 
 	it("labeled", async () => {
 		expect(await nowledge.labeled("profile", "对方")).toEqual([
-			{ id: "m1", title: null, content: "猫叫团子", relevance: 0.8 },
+			{ id: "m1", title: null, content: "猫叫团子" },
 		]);
 		expect(last()).toMatchObject({
 			arguments: { query: "对方", filter_labels: "profile", space_id: "companion" },

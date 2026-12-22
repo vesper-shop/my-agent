@@ -308,7 +308,7 @@ export function createFeishu(config: FeishuConfig): ChannelAdapter {
 			return v.parse(Sent, sent).data.message_id;
 		},
 		async sticker(to, url) {
-			await image(to, await ofetch(url, { responseType: "blob" }), "sticker.webp");
+			return image(to, await ofetch(url, { responseType: "blob" }), "sticker.webp");
 		},
 		photo: (to, blob) => image(to, blob, "drawing.jpg"),
 		async typing() {},

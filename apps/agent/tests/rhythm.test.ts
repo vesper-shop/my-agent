@@ -22,7 +22,7 @@ const nowledge: Nowledge = {
 	readThread: async () => "",
 };
 
-function setup({ city = false, roll = 0.5 } = {}) {
+function setup({ city = false, roll = 0.5, draw = 0.5 } = {}) {
 	const sql = nodeSql();
 	const timezone = "Asia/Shanghai";
 	const persona = createPersona({
@@ -33,7 +33,7 @@ function setup({ city = false, roll = 0.5 } = {}) {
 		say: async () => {},
 		room: () => "chat",
 		clock: Date.now,
-		random: () => 0.5,
+		random: () => draw,
 	});
 	const memory = createMemory({
 		sql,
@@ -52,14 +52,14 @@ function setup({ city = false, roll = 0.5 } = {}) {
 		wake: async () => {},
 	});
 	const life = createLife({ sql, clock: Date.now, timezone, random: () => roll });
-	const arrived: { notices: Notice[]; wake: boolean }[] = [];
+	const arrived: { notices: Notice[] }[] = [];
 	const calls: string[] = [];
 	const rhythm = createRhythm({
 		persona,
 		memory,
 		plans,
 		life,
-		arrive: async (notices, wake) => void arrived.push({ notices, wake }),
+		arrive: async (notices) => void arrived.push({ notices }),
 		tick: async () => void calls.push("tick"),
 		resume: async () => void calls.push("resume"),
 	});
@@ -122,17 +122,15 @@ describe("rhythm", () => {
 
 	it("night dreams after the diary", async () => {
 		const { rhythm, memory, arrived } = setup();
-		memory.log({ id: "telegram:1", role: "user", text: "晚安", at: NOON });
+		memory.log({ id: "telegram:1", role: "user", from: null, text: "晚安", at: NOON });
 		vi.setSystemTime(DAWN);
 		await rhythm.night();
 		expect(arrived).toEqual([
 			{
-				wake: true,
 				notices: [
 					{
 						id: `night:${DAWN}`,
 						at: DAWN,
-						quiet: true,
 						text: expect.stringMatching(/write_diary[\s\S]*review_memories[\s\S]*reflect/),
 					},
 				],
@@ -144,7 +142,22 @@ describe("rhythm", () => {
 		const { rhythm, arrived, calls } = setup();
 		expect(await rhythm.heartbeat()).toEqual({ rescheduleAt: NOON + 15 * MINUTE });
 		expect(calls).toEqual(["tick", "resume"]);
-		expect(arrived[0]?.notices[0]).toMatchObject({ id: `plan:${NOON}`, quiet: true });
+		expect(arrived[0]?.notices[0]).toMatchObject({ id: `plan:${NOON}` });
+	});
+
+	it("old diary", async () => {
+		const { rhythm, memory, arrived } = setup({ roll: 0.9, draw: 0 });
+		await toolNamed(memory.tools, "write_diary").execute({
+			day: "2026-11-24",
+			text: "一起看了初雪",
+			importance: 0.5,
+		});
+		await rhythm.heartbeat();
+		vi.setSystemTime(NOON + 480 * MINUTE);
+		await rhythm.heartbeat();
+		expect(arrived.at(-1)).toMatchObject({
+			notices: [{}, { text: expect.stringContaining("一起看了初雪") }],
+		});
 	});
 
 	it("nothing planned", async () => {
@@ -158,7 +171,6 @@ describe("rhythm", () => {
 		const { rhythm, arrived } = setup({ city: true });
 		await rhythm.heartbeat();
 		expect(arrived[0]).toEqual({
-			wake: true,
 			notices: [
 				expect.objectContaining({ text: expect.stringContaining("宁波，浙江，中国：现在") }),
 			],
@@ -188,13 +200,11 @@ describe("rhythm", () => {
 		await rhythm.plan();
 		expect(arrived).toEqual([
 			{
-				wake: true,
 				notices: [
 					{
 						id: `plan:${NOON + 31 * MINUTE}`,
 						text: expect.stringContaining("叫对方喝水"),
 						at: NOON + 31 * MINUTE,
-						quiet: false,
 					},
 				],
 			},

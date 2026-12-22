@@ -332,7 +332,9 @@ describe("feishu channel", () => {
 
 	it("webhook", async () => {
 		const received: string[] = [];
-		const handle = feishu().webhook(async (m) => void received.push(m.eventId));
+		const handle = feishu().webhook(async (m) => {
+			if (m.kind !== "command") received.push(m.eventId);
+		});
 		const post = (body: object) =>
 			handle(
 				new Request("https://x/webhooks/feishu", { method: "POST", body: JSON.stringify(body) }),

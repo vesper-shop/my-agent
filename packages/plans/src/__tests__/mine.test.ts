@@ -2,15 +2,14 @@ import { nodeSql, toolNamed } from "@my-agent/core/testing";
 import { describe, expect, it } from "vite-plus/test";
 import { createPlans } from "../index";
 
-function setup() {
+function setup(theirs = "Asia/Shanghai", now = Date.UTC(2026, 11, 1)) {
 	const sql = nodeSql();
-	let now = Date.UTC(2026, 11, 1);
 	const woken: (number | null)[] = [];
 	const tasks = createPlans({
 		sql,
 		clock: () => now,
 		timezone: "Asia/Shanghai",
-		theirs: "Asia/Shanghai",
+		theirs,
 		decide: null,
 		wake: async (at) => {
 			woken.push(at);
@@ -37,6 +36,16 @@ describe("mine", () => {
 		expect(prompt).toContain("问面试结果");
 		expect(woken.at(-1)).toBe(Date.parse(at) + 86_400_000);
 		expect(await tool("list_scheduled").execute({})).not.toContain("问面试结果");
+	});
+	it("summer time", async () => {
+		const { tasks, tool, woken, tick } = setup("Europe/London", Date.UTC(2027, 2, 27, 7));
+		await tool("schedule").execute({ note: "早安", at: "2027-03-27T08:00:00Z", repeat: "daily" });
+		tick(3_600_000);
+		await tasks.due();
+		expect(woken.at(-1)).toBe(Date.UTC(2027, 2, 28, 7));
+		tick(23 * 3_600_000);
+		await tasks.due();
+		expect(woken.at(-1)).toBe(Date.UTC(2027, 2, 29, 7));
 	});
 	it("cancel task", async () => {
 		const { tool, woken } = setup();

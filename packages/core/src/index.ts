@@ -2,7 +2,7 @@ import { toJsonSchema, type JsonSchema } from "@valibot/to-json-schema";
 import * as v from "valibot";
 
 export { clip, pundit, untrusted } from "./text";
-export { DAY, HOUR, MINUTE, minutesOf, zone, type Zone } from "./time";
+export { DAWN, DAY, HOUR, living, MINUTE, minutesOf, sinceDawn, zone, type Zone } from "./time";
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
 

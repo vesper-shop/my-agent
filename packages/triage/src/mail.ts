@@ -137,7 +137,6 @@ export function triageMail(decide: Decide | null, sql: Sql, markdown: Markdown) 
 			id: `mail:${mail.at}`,
 			text: `（收到一封${KINDS[kind]}邮件：\n${untrusted("mail", `来自 ${mail.from}${mail.subject === null ? "" : `\n主题：${mail.subject}`}${attachments.length ? `\n附件：${attachments.join("、")}` : ""}\n\n${text}`)}\n用一两句话把要点告诉ta，要ta做什么、什么时候；有截止或约好的时间，用 track 记下。）`,
 			at: mail.at,
-			quiet: false,
 		};
 	};
 }

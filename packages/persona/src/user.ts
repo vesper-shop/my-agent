@@ -225,7 +225,11 @@ export function recordUserMessage(
 ): UserModel {
 	const hours = model.hours.map((n, h) => n * 0.98 + (h === localHour ? 1 : 0));
 	const typicalLength =
-		model.samples === 0 ? length : model.typicalLength + WEIGHT * (length - model.typicalLength);
+		length === 0
+			? model.typicalLength
+			: model.typicalLength === 0
+				? length
+				: model.typicalLength + WEIGHT * (length - model.typicalLength);
 	return { ...model, hours, typicalLength, samples: model.samples + 1, lastMessageAt: at };
 }
 
@@ -258,6 +262,7 @@ export function signals(
 	if (model.samples < 20) return [];
 	const out: Signal[] = [];
 	if (!usual(model, message.localHour)) out.push("unusual_hour");
+	if (message.length === 0) return out;
 	if (message.length < 0.4 * model.typicalLength) out.push("much_shorter");
 	if (message.length > 2.5 * model.typicalLength) out.push("much_longer");
 	return out;

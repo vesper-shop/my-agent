@@ -46,7 +46,10 @@ function setup(send: number, category: string, random = () => 0) {
 
 async function after(stickers: Stickers, times: number) {
 	const picked: (string | null)[] = [];
-	for (let i = 0; i < times; i++) picked.push(await stickers.pick(`第${i}条`, ["在吗"]));
+	for (let i = 0; i < times; i++) {
+		const sticker = await stickers.pick(`第${i}条`, ["在吗"]);
+		picked.push(sticker === null ? null : sticker.url);
+	}
 	return picked;
 }
 
@@ -61,6 +64,13 @@ describe("stickers", () => {
 			{ recent: ["在吗"], reply: "第0条" },
 			{ recent: ["在吗"], reply: "第4条" },
 		]);
+	});
+
+	it("says what it sent", async () => {
+		const { stickers } = setup(0.9, "shy");
+		expect(await stickers.pick("嗯", [])).toMatchObject({
+			text: `（发了一个表情包：${catalog.categories.shy}）`,
+		});
 	});
 
 	it("cooldown survives restart", async () => {

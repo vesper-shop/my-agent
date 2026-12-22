@@ -52,24 +52,22 @@ describe("decision protocol", () => {
 
 describe("fromAnswers", () => {
 	const read = (r: Reading, addressed = true) =>
-		fromAnswers(parsePerception(jev(r)), "x", addressed);
+		fromAnswers(parsePerception(jev(r)), "x", addressed, null);
 
 	it("weights", () => {
 		const { perception } = read({
 			emotion: { sadness: 0.55, love: 0.35, gratitude: 0.08, joy: 0.02 },
 			intensity: 4,
 		});
-		expect(perception.emotions).toEqual([
+		expect(perception).toHaveProperty("emotions", [
 			{ label: "sadness", intensity: 1 },
 			{ label: "love", intensity: 0.64 },
 		]);
 	});
 
 	it("risk", () => {
-		expect(
-			read({ emotion: { sadness: 1 }, intensity: 3, risk: RISK_THRESHOLD }).perception.risk,
-		).toBe(true);
-		expect(read({ emotion: { sadness: 1 }, intensity: 3, risk: 0.1 }).perception.risk).toBe(false);
+		expect(read({ emotion: { sadness: 1 }, intensity: 3, risk: RISK_THRESHOLD }).risk).toBe(true);
+		expect(read({ emotion: { sadness: 1 }, intensity: 3, risk: 0.1 }).risk).toBe(false);
 	});
 
 	it("reply", () => {
@@ -169,24 +167,39 @@ describe("persona with decide", () => {
 		);
 		await persona.observe({ kind: "user", text: "外婆走了" });
 		expect(
-			await persona.perceive({ text: "外婆走了", recent: ["今天去医院了"], addressed: true }),
+			await persona.perceive({
+				text: "外婆走了",
+				recent: ["今天去医院了"],
+				addressed: true,
+				from: null,
+			}),
 		).toEqual({ reply: true, risk: false, gesture: "hug" });
 		expect(requests).toHaveLength(1);
 		expect(requests).toMatchObject([{ message: "外婆走了", recent: ["今天去医院了"] }]);
 		const { dynamic, policy } = await persona.turn();
 		expect(dynamic).toContain("需要被倾听");
 		expect(dynamic).toContain("心疼");
-		expect(policy).toMatchObject({ reasoning: "medium", tier: "main" });
+		expect(policy).toMatchObject({ reasoning: "medium" });
 		expect(dynamic).not.toContain("notice");
 	});
 
 	it("crisis", async () => {
 		const { persona } = setup(jev({ emotion: { sadness: 1 }, intensity: 4, risk: 0.6 }));
 		await persona.observe({ kind: "user", text: "我不想活了" });
-		await persona.perceive({ text: "我不想活了", recent: [], addressed: true });
+		await persona.perceive({ text: "我不想活了", recent: [], addressed: true, from: null });
 		const zzz = persona.tools.find((t) => t.name === "zzz");
 		await expect(zzz?.execute({ hours: 8 })).rejects.toThrow("not now");
 		expect((await persona.turn()).dynamic).toContain("危险信号");
+	});
+
+	it("someone else", async () => {
+		const { persona } = setup(
+			jev({ emotion: { sadness: 1 }, intensity: 4, risk: 1, appeal: 4, forUser: 0 }),
+		);
+		await persona.perceive({ text: "Ann：好难过", recent: [], addressed: true, from: "Ann" });
+		const { snapshot } = await persona.inspect();
+		expect(snapshot.user).toMatchObject({ recent: [], riskAt: null });
+		expect(snapshot.emotions.map((e) => e.cause)).toContain("「Ann：好难过」");
 	});
 
 	it("wake", async () => {
@@ -202,9 +215,9 @@ describe("persona with decide", () => {
 			risk: { type: "noul", noul: 3 },
 		});
 		await persona.observe({ kind: "user", text: "嗨" });
-		await expect(persona.perceive({ text: "嗨", recent: [], addressed: true })).rejects.toThrow(
-			"Invalid decision answers",
-		);
+		await expect(
+			persona.perceive({ text: "嗨", recent: [], addressed: true, from: null }),
+		).rejects.toThrow("Invalid decision answers");
 		expect((await persona.inspect()).snapshot.user.lastMessageAt).toBe(shanghai(21));
 		expect((await persona.turn()).dynamic).toContain("用 notice 记下");
 	});

@@ -17,13 +17,13 @@ function fakeNowledge() {
 		search: async (query) =>
 			live()
 				.filter((m) => m.content.includes(query))
-				.map((m) => ({ id: m.id, title: m.title, content: m.content, relevance: 0.9 })),
+				.map((m) => ({ id: m.id, title: m.title, content: m.content })),
 		labeled: async (label) =>
 			label === "profile"
-				? [{ id: "p", title: null, content: "对方住在诺丁汉", relevance: 0.9 }]
+				? [{ id: "p", title: null, content: "对方住在诺丁汉" }]
 				: live()
 						.filter((m) => m.labels.includes(label))
-						.map((m) => ({ id: m.id, title: m.title, content: m.content, relevance: 0.9 })),
+						.map((m) => ({ id: m.id, title: m.title, content: m.content })),
 		async add(memory) {
 			added.push(memory);
 		},
@@ -125,10 +125,15 @@ describe("memory", () => {
 
 	it("log", () => {
 		const { memory } = setup(nodeSql(), null);
-		expect(memory.log({ id: "telegram:1", role: "user", text: "在吗", at: 1 })).toBe(true);
-		expect(memory.log({ id: "telegram:1", role: "user", text: "在吗", at: 1 })).toBe(false);
-		memory.log({ id: "a", role: "assistant", text: "在", at: 2 });
-		memory.log({ id: "telegram:2", role: "user", text: "晚安", at: 3 });
+		expect(memory.log({ id: "telegram:1", role: "user", from: null, text: "在吗", at: 1 })).toBe(
+			true,
+		);
+		expect(memory.log({ id: "telegram:1", role: "user", from: null, text: "在吗", at: 1 })).toBe(
+			false,
+		);
+		memory.log({ id: "a", role: "assistant", from: null, text: "在", at: 2 });
+		memory.log({ id: "telegram:2", role: "user", from: null, text: "晚安", at: 3 });
+		memory.log({ id: "telegram:3", role: "user", from: "小林", text: "小林：好累", at: 4 });
 		expect(memory.recent(5)).toEqual(["在吗", "晚安"]);
 	});
 
@@ -137,6 +142,7 @@ describe("memory", () => {
 		memory.log({
 			id: "telegram:1",
 			role: "user",
+			from: null,
 			text: "晚安",
 			at: Date.UTC(2026, 10, 30),
 		});
@@ -173,9 +179,9 @@ describe("memory", () => {
 
 	it("spoke", () => {
 		const { memory } = setup(nodeSql(), null);
-		memory.log({ id: "u", role: "user", text: "在吗", at: 100 });
+		memory.log({ id: "u", role: "user", from: null, text: "在吗", at: 100 });
 		expect(memory.spoke(0)).toBe(false);
-		memory.log({ id: "a", role: "assistant", text: "在", at: 200 });
+		memory.log({ id: "a", role: "assistant", from: null, text: "在", at: 200 });
 		expect(memory.spoke(150)).toBe(true);
 		expect(memory.spoke(201)).toBe(false);
 	});
@@ -215,7 +221,13 @@ describe("memory", () => {
 
 	it("dream", async () => {
 		const { memory, tool, retired, tick } = setup(nodeSql(), null);
-		memory.log({ id: "telegram:1", role: "user", text: "我换工作了", at: Date.UTC(2026, 10, 30) });
+		memory.log({
+			id: "telegram:1",
+			role: "user",
+			from: null,
+			text: "我换工作了",
+			at: Date.UTC(2026, 10, 30),
+		});
 		const night = await memory.nightly();
 		expect(night).toContain("review_memories");
 		expect(night).toContain("不要猜");

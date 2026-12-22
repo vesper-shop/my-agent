@@ -30,6 +30,7 @@ export interface MockApis {
 	url: string;
 	calls: Recorded[];
 	tools: string[];
+	memory: { down: boolean };
 	gateway: MockGateway;
 	close(): Promise<void>;
 }
@@ -52,12 +53,12 @@ export const DISCORD_BOT = "9000";
 
 const Frame = v.object({ op: v.number(), d: v.unknown() });
 
-function nowledge(tools: string[]) {
+function nowledge(tools: string[], memory: { down: boolean }) {
 	const server = new McpServer({ name: "nowledge-e2e", version: "1.0.0" });
 	const tool = (name: string, text: string) =>
 		server.registerTool(name, { description: name }, () => {
 			tools.push(name);
-			return { content: [{ type: "text", text }] };
+			return { content: [{ type: "text", text }], isError: memory.down };
 		});
 	tool(
 		"memory_search",
@@ -72,6 +73,7 @@ function nowledge(tools: string[]) {
 export async function startMockApis(): Promise<MockApis> {
 	const calls: Recorded[] = [];
 	const tools: string[] = [];
+	const memory = { down: false };
 	let port = 0;
 	const server: Server = createServer((req, res) => {
 		const chunks: Buffer[] = [];
@@ -85,7 +87,7 @@ export async function startMockApis(): Promise<MockApis> {
 					sessionIdGenerator: undefined,
 					enableJsonResponse: true,
 				});
-				await nowledge(tools).connect(transport);
+				await nowledge(tools, memory).connect(transport);
 				await transport.handleRequest(req, res, raw ? JSON.parse(raw) : undefined);
 				return;
 			}
@@ -169,6 +171,7 @@ export async function startMockApis(): Promise<MockApis> {
 		url: `http://127.0.0.1:${port}`,
 		calls,
 		tools,
+		memory,
 		gateway: {
 			frames,
 			dispatch: (t, d) => {

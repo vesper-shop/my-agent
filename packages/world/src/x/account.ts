@@ -21,7 +21,7 @@ const Page = v.object({
 const Statuses = v.object({ results: v.array(v.object({ text: v.string(), author: User })) });
 
 export function createAccount() {
-	const api = profiles(10);
+	const api = profiles(3);
 	async function followed(owner: string, handle: string) {
 		const seen = new Set<string>();
 		let cursor: string | null = null;

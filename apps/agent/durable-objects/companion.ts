@@ -26,8 +26,8 @@ import { createConversation } from "@my-agent/conversation";
 import { createEvents } from "@my-agent/events";
 import { jev } from "@my-agent/decide";
 import { createMemory, createNowledge } from "@my-agent/memory";
-import { HOUR, zone } from "@my-agent/core";
-import { createPersona, type Room, type Stored } from "@my-agent/persona";
+import { HOUR, MINUTE, zone } from "@my-agent/core";
+import { createPersona, type Room, type Snapshot } from "@my-agent/persona";
 import { createRice, report, type Gateway } from "@my-agent/rice";
 import { createStickers, StickerState } from "@my-agent/stickers";
 import { createDraw } from "@my-agent/draw";
@@ -45,6 +45,7 @@ import follow from "#companion/follow.json";
 import people from "#companion/people.json";
 import socialConfig from "#companion/social.json";
 import { markdown } from "#companion/markdown";
+import { migrated } from "#companion/migrate";
 import {
 	converse,
 	describe,
@@ -68,7 +69,6 @@ import { createRhythm } from "#companion/rhythm";
 import {
 	appetite,
 	paper,
-	reminisce,
 	share,
 	timeline,
 	type Arrive,
@@ -85,11 +85,14 @@ const MAX_LINKS = 2;
 const COMPACTION = { reserveTokens: 80_000, backgroundTokens: 16_000, keepRecentTokens: 12_000 };
 
 const Weigh = v.object({ said: v.string() });
-const Vet = v.object({ user: v.string(), handle: v.string() });
+const Vet = v.object({ user: v.string(), handle: v.string(), look: v.number() });
 const Knock = v.object({ user: v.string(), text: v.string() });
 const Seen = v.object({ provider: v.string(), model: v.string(), at: v.number() });
 const NO_DOOR = "这个账号没有要审核的频道。";
-const VET_RETRY = { maxAttempts: 5, baseDelayMs: 10_000, maxDelayMs: 120_000 };
+const ATTEMPTS = 3;
+const STANDING = ["heartbeat", "night", "plan", "expire"];
+const LOOKS = 4;
+const AGAIN_MS = 15_000;
 const Text = v.nullish(v.string(), null);
 const Count = v.nullish(v.number(), null);
 const Flag = v.nullish(v.boolean(), null);
@@ -130,7 +133,7 @@ class Source extends LifecycleCapability {
 }
 
 class CompanionObject extends DurableObject<CloudBindings> {
-	private readonly sql = this.ctx.storage.sql;
+	private readonly sql = migrated(this.ctx.storage);
 	private readonly aig: Gateway = {
 		url: (provider) => this.env.AI.gateway("default").getUrl(provider),
 		token: env.CF_AIG_TOKEN,
@@ -174,7 +177,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		theirs: this.person ? this.person[1].timezone : null,
 		store: {
 			load: async () => {
-				const stored = await this.ctx.storage.get<Stored>("persona");
+				const stored = await this.ctx.storage.get<Snapshot>("persona");
 				return stored === undefined ? null : stored;
 			},
 			save: (snapshot) => this.ctx.storage.put("persona", snapshot),
@@ -185,7 +188,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 					? await this.stickers.pick(utterance.text, this.recent())
 					: null;
 			await this.conversation.say(utterance);
-			if (sticker) await this.conversation.sticker(sticker, utterance.to);
+			if (sticker) await this.conversation.sticker(sticker.url, sticker.text, utterance.to);
 		},
 		room: (to) => this.room(to),
 		decide: this.decide,
@@ -211,10 +214,10 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		timezone: this.timezone,
 		theirs: this.persona.theirs,
 	});
-	private readonly arrive: Arrive = async (notices, wake) => {
+	private readonly arrive: Arrive = async (notices) => {
 		for (const notice of notices)
 			this.events.push({ ...notice, chat: null, ref: null, user: false });
-		if (wake && notices.length) await this.wake(0);
+		if (notices.length) await this.wake(0);
 	};
 	private readonly plans = createPlans({
 		sql: this.sql,
@@ -306,21 +309,16 @@ class CompanionObject extends DurableObject<CloudBindings> {
 				clock: Date.now,
 			});
 	private readonly sources = [
-		reminisce({
-			reminisce: () => this.memory.reminisce(),
-			awake: () => this.persona.awake(),
-			arrive: this.arrive,
-			timezone: this.timezone,
-		}),
 		share({
 			open: () => this.social.open(),
-			awake: () => this.persona.awake(),
+			recent: () => this.social.recent(),
+			awake: async () => !this.life.away() && (await this.persona.awake()),
 			arrive: this.arrive,
 			timezone: this.timezone,
 		}),
 		paper({
 			daily,
-			curious: () => this.persona.browse(),
+			curious: async () => !this.life.away() && (await this.persona.browse()),
 			pick: (stories) => this.triage.news(stories, this.recent()),
 			arrive: this.arrive,
 			timezone: this.timezone,
@@ -330,7 +328,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 					timeline({
 						x: this.x,
 						handles: this.handles,
-						curious: () => this.persona.browse(),
+						curious: async () => !this.life.away() && (await this.persona.browse()),
 						pick: (posts) => this.triage.posts(posts, this.recent()),
 						arrive: this.arrive,
 					}),
@@ -528,7 +526,17 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		});
 	}
 
-	async onJob({ job }: LifecycleJobContext) {
+	async onJob({ job, attempt }: LifecycleJobContext) {
+		try {
+			return await this.run(job);
+		} catch (error) {
+			if (attempt < ATTEMPTS && job.fn !== "vet") throw error;
+			console.error(`Job ${job.fn} failed`, error);
+			return this.failed(job);
+		}
+	}
+
+	private async run(job: LifecycleJobContext["job"]) {
 		if (job.fn === "read") return this.intake.read(v.parse(InboundMessage, job.payload), true);
 		if (job.fn === "perceive") return this.intake.perceive(v.parse(Heard, job.payload));
 		if (job.fn === "turn") return this.turn();
@@ -546,8 +554,8 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			return this.door().reply(user, text);
 		}
 		if (job.fn === "vet") {
-			const { user, handle } = v.parse(Vet, job.payload);
-			return this.door().check(user, handle);
+			const { user, handle, look } = v.parse(Vet, job.payload);
+			return this.door().check(user, handle, look === LOOKS);
 		}
 		if (job.fn === "member") {
 			const { senderId, inside } = v.parse(InboundMember, job.payload);
@@ -560,13 +568,30 @@ class CompanionObject extends DurableObject<CloudBindings> {
 		throw new Error(`Unknown job ${job.fn}`);
 	}
 
-	async onJobError({ job }: LifecycleJobContext, error: unknown) {
-		console.error(`Job ${job.fn} failed`, error);
+	private async failed(job: LifecycleJobContext["job"]) {
+		const now = Date.now();
+		if (job.fn === "turn") return { rescheduleAt: now + AGAIN_MS };
+		if (STANDING.includes(job.fn)) return { rescheduleAt: now + MINUTE };
+		if (job.fn === "mail" && now - v.parse(Mail, job.payload).at < HOUR)
+			return { rescheduleAt: now + MINUTE };
 		if (job.fn === "read") await this.intake.read(v.parse(InboundMessage, job.payload), false);
-		if (job.fn === "perceive") await this.intake.missed();
+		if (job.fn === "perceive") await this.intake.missed(v.parse(Heard, job.payload));
 		if (job.fn === "join") await this.door().failed(v.parse(InboundJoin, job.payload).senderId);
 		if (job.fn === "knock") await this.door().failed(v.parse(Knock, job.payload).user);
-		if (job.fn === "vet") await this.door().failed(v.parse(Vet, job.payload).user);
+		if (job.fn === "vet") {
+			const { user, handle, look } = v.parse(Vet, job.payload);
+			if (look === LOOKS) await this.door().failed(user);
+			else await this.vet(user, handle, look + 1, AGAIN_MS);
+		}
+	}
+
+	private async vet(user: string, handle: string, look: number, delay: number) {
+		await this.lifecycle.jobs.push({
+			id: `vet:${user}`,
+			fn: "vet",
+			time: Date.now() + delay,
+			payload: { user, handle, look },
+		});
 	}
 
 	private doorman(owner: string) {
@@ -582,16 +607,8 @@ class CompanionObject extends DurableObject<CloudBindings> {
 			remove: (chat, user) => telegram().remove(chat, user),
 			account: (handle) => this.x.account(owner, handle),
 			decide: this.decide,
-			vet: async (user, handle) => {
-				await this.lifecycle.jobs.push({
-					id: `vet:${user}`,
-					fn: "vet",
-					time: Date.now(),
-					payload: { user, handle },
-					retry: VET_RETRY,
-				});
-			},
-			tell: (notice) => this.arrive([notice], true),
+			vet: (user, handle) => this.vet(user, handle, 1, 0),
+			tell: (notice) => this.arrive([notice]),
 			clock: Date.now,
 		});
 	}
@@ -618,8 +635,7 @@ class CompanionObject extends DurableObject<CloudBindings> {
 
 	private async triageMail(mail: Mail) {
 		const notice = await this.triage.mail(mail);
-		if (!notice) return;
-		await this.arrive([notice], await this.persona.awake());
+		if (notice) await this.arrive([notice]);
 	}
 
 	private async wake(delay: number) {

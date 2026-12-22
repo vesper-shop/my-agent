@@ -1,9 +1,9 @@
 import type { Decide } from "@my-agent/decide";
 import type { Module, Sql } from "@my-agent/core";
-import { createDiary, type Diary } from "./diary";
+import { createDiary, type Diary, type Logged } from "./diary";
 import { createDream, DREAM } from "./dream";
 import { createLasting } from "./lasting";
-import type { Nowledge, ThreadMessage } from "./nowledge";
+import type { Nowledge } from "./nowledge";
 
 export interface MemoryOptions {
 	sql: Sql;
@@ -15,7 +15,7 @@ export interface MemoryOptions {
 }
 
 export interface Memory extends Module {
-	log(message: ThreadMessage): boolean;
+	log(message: Logged): boolean;
 	recent(limit: number): string[];
 	spoke(since: number): boolean;
 	recall(cue: string): Promise<void>;
@@ -48,7 +48,7 @@ export function createMemory(options: MemoryOptions): Memory {
 			const { days, week } = await diary.nightly();
 			if (days === null && week === null) return null;
 			return [
-				"（该睡了。不要用 send，对方在睡觉。）",
+				"（该睡了，这一轮不用 send。）",
 				...(days === null ? [] : [days, DREAM]),
 				...(week === null ? [] : [week]),
 			].join("\n");

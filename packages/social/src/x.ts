@@ -28,7 +28,7 @@ export function xTools({
 	return [
 		tool(
 			"tweet",
-			`Post on X as yourself (@${handle}). One call is one whole post: never a thread, never a series, never a reply to anyone. At most one of your own a day: something from your day that stands alone and does not talk to them. ${WITH_PICTURE} ${ON_REQUEST} Write it the way 发帖 says. If nothing comes to you, do not post.`,
+			`Post on X as yourself (@${handle}). One call is one whole post: never a thread, never a series, never a reply to anyone. At most one of your own a day: something of your own that stands alone and does not talk to them. ${WITH_PICTURE} ${ON_REQUEST} Write it the way 发帖 says. If nothing comes to you, do not post.`,
 			v.object({ text: v.pipe(v.string(), v.nonEmpty()), picture: Attached }),
 			async ({ text, picture: shown }) => {
 				const now = clock();
@@ -44,7 +44,7 @@ export function xTools({
 					text,
 					own: !requested,
 				});
-				if (held) return declined("posted", `${held}. Let it go, or say it differently`);
+				if (held) return declined("posted", `${held}. Write a different one, or let it go`);
 				const { id, refused: no } = await api.post({ text, image });
 				if (id === null) return turnedDown("posted", no);
 				ledger.record("post", id, now, requested, text);

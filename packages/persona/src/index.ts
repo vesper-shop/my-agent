@@ -10,5 +10,5 @@ export type {
 	Utterance,
 } from "./persona";
 export { parseCharacter, type Character } from "./character";
-export type { Snapshot, Stored } from "./engine";
+export type { Snapshot } from "./engine";
 export type { GenerationPolicy } from "./expression";

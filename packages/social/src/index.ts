@@ -46,6 +46,7 @@ export interface SocialOptions {
 export interface Social extends Module {
 	mine(origin: string): boolean;
 	open(): string[];
+	recent(): string[];
 }
 
 export function createSocial({
@@ -74,6 +75,7 @@ export function createSocial({
 			...only(place, ["direct"], channel ? channelTools({ ...shared, ...channel }) : []),
 		],
 		mine: (origin) => ledger.mine("channel", origin),
+		recent: ledger.recent,
 		open: () => [
 			...(x && quota.free(["post"]) ? [`X（@${x.handle}，用 tweet）`] : []),
 			...(channel && quota.free(["channel"]) ? [`频道 ${channel.name}（用 channel_post）`] : []),

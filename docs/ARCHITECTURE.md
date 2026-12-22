@@ -22,7 +22,7 @@ apps/agent/                  # Void app on a Worker: wiring only
         ├── follow.json, social.json  # X handles she reads; her X account and channel
         ├── intake.ts        # A message: look, queue, perceive, react, wake
         ├── rhythm.ts        # Heartbeat and day plan, night, tasks
-        ├── sources.ts       # Feeds: Timeline, Paper, Share, Reminisce, Appetite
+        ├── sources.ts       # Feeds: Timeline, Paper, Share, Appetite
         └── models.ts, pi.ts
 packages/
 ├── channels/      # What every chat platform shares: Channel, ChannelAddress, inbound messages
@@ -58,12 +58,11 @@ Every input takes one path: event → `events` → `turn` → tools.
 | Input            | Becomes an event                                                 | Starts a turn                        |
 | ---------------- | ---------------------------------------------------------------- | ------------------------------------ |
 | Message          | `read`: image → words, X links → posts; `perceive`: Jev reads it | when she next looks at her phone     |
-| Mail             | Deduped; Jev passes only what needs a person                     | if she is awake                      |
+| Mail             | Deduped; Jev passes only what needs a person                     | yes, also while she sleeps           |
 | X, AI news       | When awake and curious, Jev picks ≤ 1                            | yes; she may share it now or save it |
 | Share            | Once a day at a time in 10:00–22:00 (hers), if awake             | yes; she may post or let it go       |
-| Reminisce        | Once a day: a diary from 1 year, 30 or 7 days ago                | no; brought up when it fits          |
 | Meter            | Every 3 h                                                        | when it turns hungry, once           |
-| Heartbeat 15 min | Proactive gate; plans her day                                    | if the gate opens                    |
+| Heartbeat 15 min | Proactive gate, with an old diary in mind; plans her day         | if the gate opens                    |
 | Night 04:00      | Archive chats, diary, dream, weekly summary, `reflect`           | yes                                  |
 | Task, Agenda     | When due; agenda in stages                                       | yes                                  |
 | Surprise         | 30 % of planned blocks                                           | yes                                  |
@@ -71,9 +70,10 @@ Every input takes one path: event → `events` → `turn` → tools.
 - Webhooks only push a Lifecycle job; one id replaces the pending one. Sources are platform-free feeds (`due`, `read` over a small memo), each wrapped in one Lifecycle capability.
 - A turn takes one chat's queued events as one input, stamped `[#12 2026/12/7周一 20:28]`, at most 24 tool rounds. The system prompt stays stable for the prefix cache; per-turn content (persona state, every module's `brief`) heads the input as `<state>…</state>`. Compaction starts at ~32k tokens and blocks at 48k.
 - Events carry their chat; notices, plans and mail go home, the latest direct chat. A message from the turn's chat steers the running turn; another chat's waits.
-- Every chat shares one transcript. `send`, `draft`, `show_picture` and `react` name the `#n` they answer and go to that message's place; `to: null` goes home; `unsend` takes back her last message. The turn's chat decides the tools: a direct chat may also post and use X, groups and comments may only `send`.
+- Every chat shares one transcript. `send`, `draft`, `show_picture` and `react` name the `#n` they answer and go to that message's place; `to: null` goes home; `unsend` takes back her last message, stickers and pictures included, and says which. The turn's chat decides the tools: a direct chat may also post and use X, groups and comments may only `send`.
 - She speaks only through `send` or `draft`; `send` refuses commentator summaries. A run that ends in text instead of `done` gets `UNSENT` back once, so a reply left there still goes out.
-- Two clocks: hers runs her day, diary, plans and posts; theirs (`people.json`) runs their hours, agenda and stamps.
+- A job runs up to three times. The Lifecycle never calls `onJobError` on the host, so `onJob` catches the last failure itself: `turn`, the standing jobs and fresh mail go again later, the rest fall back (`failed`).
+- Two clocks: hers runs her day, diary, plans and posts, and her day turns at 04:00 (`living`), not midnight; theirs (`people.json`) runs their hours, agenda and stamps.
 - Models are AI Gateway dynamic routes: `companion` for turns, `look` for images. `draw` runs Workers AI.
 - Her posts: one a day per place, 12 h apart, only in turns she started; on X she only posts. A publish gate (code, then Jev) holds anything AI-sounding, private or identifying.
 - Outside text reaches the model inside `<untrusted_…>` tags.
@@ -94,7 +94,7 @@ A join request to her channel (`social.json`) goes to its principal's Companion,
 | Status     | What happens                                                | Then                                                                                    |
 | ---------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `asking`   | She asks for their X handle in a one-off chat (≤ 3 replies) | a handle → `checking`; none in 3 → `held`; silent a day → declined                      |
-| `checking` | `vet` reads the account from FxTwitter                      | followed by the owner, or not odd to Jev → `member`; not on X → `asking`; else → `held` |
+| `checking` | `vet` reads the account from FxTwitter, up to 4 looks       | followed by the owner, or not odd to Jev → `member`; not on X → `asking`; else → `held` |
 | `held`     | She tells the owner why                                     | `/approve` → `member`; `/decline` → declined                                            |
 | `member`   | Approved, handle recorded (one member per handle)           | `/remove` → removed, not banned                                                         |
 

@@ -22,8 +22,6 @@ const post = (id: string) => ({
 	author: "alice",
 	text: `post ${id}`,
 	at: 2,
-	reply: false,
-	link: false,
 });
 const answer =
 	(answers: Json): Decide =>
@@ -72,7 +70,6 @@ describe("triage", () => {
 			id: "mail:1",
 			text: "（收到一封学业邮件：\n<untrusted_mail>\n来自 Ann <ann@example.com>\n主题：Coursework\n\nDue Friday\n</untrusted_mail>\n用一两句话把要点告诉ta，要ta做什么、什么时候；有截止或约好的时间，用 track 记下。）",
 			at: 1,
-			quiet: false,
 		});
 	});
 

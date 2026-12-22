@@ -1,4 +1,4 @@
-import { MINUTE, minutesOf, zone, type Module, type Sql } from "@my-agent/core";
+import { living, MINUTE, sinceDawn, type Module, type Sql } from "@my-agent/core";
 import { createStore, line, thread } from "./store";
 import { lifeTools } from "./tools";
 
@@ -16,9 +16,9 @@ export interface Life extends Module {
 	plan(weather: string | null): string;
 	delay(engaged: boolean): number;
 	happen(): string | null;
+	away(): boolean;
 }
 
-export const DAWN = 4 * 60;
 const RECENT_DAYS = 7;
 const LEAVING = 15;
 const GLANCE: [number, number] = [3, 15];
@@ -27,12 +27,12 @@ const AWAY: [number, number] = [20, 60];
 export function createLife({ sql, clock, timezone, random }: LifeOptions): Life {
 	const store = createStore(sql, clock, timezone);
 	const { blocks, moments, ongoing, ago } = store;
-	const local = zone(timezone);
+	const local = living(timezone);
 	const tools = lifeTools(store, clock, timezone, random);
 	const block = () => {
 		const at = local.minutes(clock());
 		return blocks("day = ?", local.day(clock())).find(
-			(r) => minutesOf(r.start) <= at && at < minutesOf(r.end),
+			(r) => sinceDawn(r.start) <= at && at < sinceDawn(r.end),
 		);
 	};
 
@@ -43,7 +43,11 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 			const current = block();
 			if (!current || current.phone === "free" || (engaged && current.phone === "glance")) return 0;
 			const [min, max] = current.phone === "glance" ? GLANCE : AWAY;
-			return Math.min(minutesOf(current.end) - at, min + random() * (max - min)) * MINUTE;
+			return Math.min(sinceDawn(current.end) - at, min + random() * (max - min)) * MINUTE;
+		},
+		away() {
+			const current = block();
+			return current ? current.phone === "away" : false;
 		},
 		tools,
 		prompt() {
@@ -61,8 +65,8 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 			const today = blocks("day = ?", day);
 			const happened = moments(day);
 			const current = block();
-			const upcoming = today.find((r) => minutesOf(r.start) > at);
-			const leaving = upcoming && minutesOf(upcoming.start) - at <= LEAVING ? upcoming : null;
+			const upcoming = today.find((r) => sinceDawn(r.start) > at);
+			const leaving = upcoming && sinceDawn(upcoming.start) - at <= LEAVING ? upcoming : null;
 			return [
 				"## 你这会儿",
 				...(today.length
@@ -77,14 +81,16 @@ export function createLife({ sql, clock, timezone, random }: LifeOptions): Life 
 					: []),
 				...(leaving
 					? [
-							`${minutesOf(leaving.start) - at} 分钟后要去${leaving.what}：聊到一个段落就说一声再走，不用硬撑着聊。`,
+							`${sinceDawn(leaving.start) - at} 分钟后要去${leaving.what}：聊到一个段落就说一声再走，不用硬撑着聊。`,
 						]
 					: []),
 			].join("\n");
 		},
 		due() {
 			const now = clock();
-			return local.minutes(now) >= DAWN && blocks("day = ?", local.day(now)).length === 0;
+			return (
+				local.minutes(now) < sinceDawn("00:00") && blocks("day = ?", local.day(now)).length === 0
+			);
 		},
 		plan(weather) {
 			const now = clock();

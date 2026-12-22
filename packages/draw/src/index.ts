@@ -1,4 +1,4 @@
-import { DAY, To, tool, zone, type Module, type Sql } from "@my-agent/core";
+import { DAY, To, tool, living, type Module, type Sql } from "@my-agent/core";
 import * as v from "valibot";
 import { prompt, RECORD, SHOTS, STYLES } from "./styles";
 
@@ -32,7 +32,7 @@ const Made = v.tuple([v.object({ id: v.number() })]);
 const Picture = v.pipe(v.number(), v.integer(), v.description("Number draw gave the picture"));
 
 export function createDraw({ sql, clock, timezone, generate, show, here }: DrawOptions): Draw {
-	const local = zone(timezone);
+	const local = living(timezone);
 	sql.exec(SCHEMA);
 
 	function kept(id: number) {

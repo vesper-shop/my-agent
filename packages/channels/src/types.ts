@@ -110,7 +110,6 @@ export interface InboundCommand {
 	kind: "command";
 	channel: ChannelName;
 	senderId: string;
-	eventId: string;
 	chatId: string;
 	topic: string | null;
 	quote: string | null;
@@ -146,7 +145,7 @@ export type Published = { id: string; refused: null } | { id: null; refused: str
 
 export interface Channel {
 	send(to: ChannelAddress, text: string, quote: string | null): Promise<string>;
-	sticker(to: ChannelAddress, url: string, quote: string | null): Promise<void>;
+	sticker(to: ChannelAddress, url: string, quote: string | null): Promise<string>;
 	photo(to: ChannelAddress, image: Blob, quote: string | null): Promise<string>;
 	typing(to: ChannelAddress): Promise<void>;
 	react(chatId: string, messageId: string, reaction: Reaction): Promise<void>;

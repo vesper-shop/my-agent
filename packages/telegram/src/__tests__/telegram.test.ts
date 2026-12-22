@@ -580,7 +580,6 @@ describe("telegram commands", () => {
 				kind: "command",
 				channel: "telegram",
 				senderId: "42",
-				eventId: "10",
 				chatId: "42",
 				topic: null,
 				quote: null,

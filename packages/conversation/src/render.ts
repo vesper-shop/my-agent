@@ -29,7 +29,10 @@ export interface Context {
 }
 
 export function said(message: InboundMessage, { quoted, seen, linked, comment }: Context): string {
-	if (message.kind === "reaction") return `（对方给你的消息点了 ${message.emoji}）`;
+	if (message.kind === "reaction")
+		return quoted === null
+			? `（对方给你的消息点了 ${message.emoji}）`
+			: `（对方点了 ${message.emoji}，在${quoted.role === "assistant" ? "你说的" : ""}「${clip(quoted.text, 40)}」上）`;
 	const parts: string[] = [];
 	if (message.kind === "post")
 		parts.push(

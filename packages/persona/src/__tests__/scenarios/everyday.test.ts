@@ -49,16 +49,43 @@ describe("winning streak", () => {
 });
 
 describe("ghosted", () => {
-	// Secure attachment: misses the user, reaches out once, does not chase or sulk.
-	const r = run(xiaoman, at(0, 20), at(3, 23, 59), [...routine([0]), ...heartbeats(1, 3)]);
+	// Secure attachment: misses the user more each day and sinks, still leans towards them,
+	// reaches out once without chasing, and lifts again once they are back.
+	const close = { ...xiaoman, bond: { intimacy: 0.8, trust: 0.8 } };
+	const r = run(close, at(0, 19), at(5, 23, 59), [
+		...routine([0]),
+		...heartbeats(1, 3),
+		...says(at(4, 9), "我回来啦", {
+			appraise: appraisal({ cause: "ta回来了", desirability: 0.6 }),
+		}),
+	]);
+	const distant = run(xiaoman, at(0, 19), at(3, 23), [...routine([0])]);
 
 	it("reaches out once", () => {
 		expect(r.beats.filter((b) => b.act)).toHaveLength(1);
 	});
 
-	it("stays calm", () => {
-		expect(peak(r.samples, "stress", at(1, 0), at(3, 23))).toBeLessThan(0.05);
-		expect(r.at(at(3, 22)).p).toBeGreaterThan(0);
+	it("sinks", () => {
+		const [first, second, third] = [1, 2, 3].map((d) => r.at(at(d, 22)));
+		if (!first || !second || !third) throw new Error("missing days");
+		expect(first.p).toBeGreaterThan(0.1);
+		expect(second.p).toBeLessThan(first.p);
+		expect(third.p).toBeLessThan(-0.05);
+		expect(third).toMatchObject({ tendency: "approach", grip: false });
+		expect(third.emotions).toContain("longing");
+	});
+
+	it("composed", () => {
+		expect(peak(r.samples, "stress", at(1, 0), at(3, 23))).toBeLessThan(0.2);
+	});
+
+	it("recovers", () => {
+		expect(r.at(at(4, 21)).p).toBeGreaterThan(0.1);
+		expect(r.at(at(4, 21)).emotions).not.toContain("longing");
+	});
+
+	it("distant", () => {
+		expect(distant.at(at(3, 22)).p).toBeGreaterThan(0.1);
 	});
 });
 
@@ -78,11 +105,6 @@ describe("late-night marathon", () => {
 	it("terse at night", () => {
 		expect(r.at(at(0, 24)).lengthMax).toBeLessThan(r.at(at(0, 22)).lengthMax);
 	});
-
-	it("fast when sleepy", () => {
-		for (const s of r.samples)
-			if (s.tier === "fast") expect(["sleepy", "asleep"]).toContain(s.alertness);
-	});
 });
 
 describe("withdrawal", () => {
@@ -98,6 +120,14 @@ describe("withdrawal", () => {
 		expect(s.signals).toContain("much_shorter");
 		expect(s.stakes).toBe(true);
 		expect(s.reasoning).toBe("medium");
+	});
+
+	it("passes", () => {
+		const later = run(xiaoman, at(0, 19), at(12, 9), [
+			...routine([0, 1, 2, 3, 4, 5, 6, 7, 8]),
+			...shrinking,
+		]);
+		expect(later.at(at(12, 8)).stakes).toBe(false);
 	});
 
 	it("needs baseline", () => {

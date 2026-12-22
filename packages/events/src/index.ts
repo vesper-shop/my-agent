@@ -5,7 +5,6 @@ export interface Notice {
 	id: string;
 	text: string;
 	at: number;
-	quiet: boolean;
 }
 
 export interface Event extends Notice {
@@ -25,7 +24,7 @@ export interface Events {
 }
 
 const SCHEMA = [
-	"CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, chat TEXT, ref INTEGER, text TEXT NOT NULL, at INTEGER NOT NULL, user INTEGER NOT NULL CHECK (user IN (0, 1)), quiet INTEGER NOT NULL CHECK (quiet IN (0, 1)))",
+	"CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, chat TEXT, ref INTEGER, text TEXT NOT NULL, at INTEGER NOT NULL, user INTEGER NOT NULL CHECK (user IN (0, 1)))",
 	"CREATE TABLE IF NOT EXISTS replying (id INTEGER PRIMARY KEY CHECK (id = 0), them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1)))",
 ];
 const Turn = v.array(v.object({ user: v.number() }));
@@ -73,16 +72,15 @@ export function createEvents({ sql, timezone, theirs }: EventsOptions): Events {
 	const stamp = stamper(timezone, theirs);
 	for (const statement of SCHEMA) sql.exec(statement);
 	return {
-		push({ id, chat, text, at, ref, user, quiet }) {
+		push({ id, chat, text, at, ref, user }) {
 			sql.exec(
-				"INSERT OR IGNORE INTO events (id, chat, ref, text, at, user, quiet) VALUES (?, ?, ?, ?, ?, ?, ?)",
+				"INSERT OR IGNORE INTO events (id, chat, ref, text, at, user) VALUES (?, ?, ?, ?, ?, ?)",
 				id,
 				chat,
 				ref,
 				text,
 				at,
 				user ? 1 : 0,
-				quiet ? 1 : 0,
 			);
 		},
 		queued(home) {
@@ -119,7 +117,7 @@ export function createEvents({ sql, timezone, theirs }: EventsOptions): Events {
 			for (const id of ids) {
 				const [event] = v.parse(
 					Turn,
-					sql.exec("SELECT user FROM events WHERE id = ? AND quiet = 0", id).toArray(),
+					sql.exec("SELECT user FROM events WHERE id = ?", id).toArray(),
 				);
 				if (event)
 					sql.exec(

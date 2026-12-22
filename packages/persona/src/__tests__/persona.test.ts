@@ -213,34 +213,125 @@ describe("createPersona", () => {
 		expect(dynamic).toContain("## 这会儿的你（困）\n- 一两个字。");
 	});
 
-	it("old snapshot moves to theirs timezone", async () => {
+	it("moved timezone", async () => {
 		const first = setup(shanghai(2));
-		await first.tool("zzz").execute({ hours: 2 });
-		const saved = first.stored();
-		if (saved === null) throw new Error("nothing stored");
-		const { zone, ...user } = saved.user;
-		expect(zone).toBe("Asia/Shanghai");
+		await first.persona.observe({ kind: "user", text: "在吗" });
 		const again = createPersona({
 			...first.options,
 			theirs: "Europe/London",
-			store: { load: async () => ({ ...saved, version: 1, user }), save: async () => {} },
+			store: { load: async () => first.stored(), save: async () => {} },
 		});
-		const { snapshot } = await again.inspect();
-		expect(snapshot.version).toBe(2);
-		expect(snapshot.user.zone).toBe("Europe/London");
+		expect((await again.inspect()).snapshot.user.zone).toBe("Europe/London");
 	});
 
 	it("proactive", async () => {
-		const { persona, tick } = setup(shanghai(10));
+		const { persona, tool, tick } = setup(shanghai(10));
 		await persona.inspect();
 		tick(8 * 3_600_000);
-		const beat = await persona.heartbeat();
+		const beat = await persona.heartbeat(false);
 		expect(beat).toMatchObject({ act: true });
-		expect(await persona.heartbeat()).toEqual({
+		await persona.observe({ kind: "wake" });
+		await tool("send").execute({ text: "在忙吗", to: null });
+		await tool("send").execute({ text: "我刚到家", to: null });
+		await persona.observe({ kind: "rest" });
+		expect((await persona.inspect()).snapshot.ledger.sentToday).toBe(1);
+		expect(await persona.heartbeat(false)).toEqual({
 			act: false,
 			reason: "last proactive message is unanswered",
 		});
 		await persona.observe({ kind: "user", text: "回来啦" });
+		expect((await persona.inspect()).snapshot.ledger.awaitingReply).toBe(false);
+	});
+
+	it("passed urge", async () => {
+		const { persona, tick } = setup(shanghai(10));
+		let opened = 0;
+		for (let i = 0; i < 48; i++) {
+			tick(15 * 60_000);
+			if ((await persona.heartbeat(false)).act) opened++;
+			await persona.observe({ kind: "wake" });
+			await persona.observe({ kind: "rest" });
+		}
+		expect(opened).toBeGreaterThan(0);
+		expect(opened).toBeLessThanOrEqual(4);
+	});
+
+	it("expression eases", async () => {
+		const { persona, tool, stored } = setup();
+		await persona.inspect();
+		await tool("send").execute({ text: "刚到家", to: null });
+		expect(stored()?.drives.expression).toBeLessThan(0.2);
+	});
+
+	it("running turn", async () => {
+		const { persona, tool, tick } = setup(shanghai(10));
+		await persona.inspect();
+		tick(8 * 3_600_000);
+		await tool("send").execute({ text: "嗯", to: null });
+		await persona.heartbeat(false);
+		expect((await persona.inspect()).snapshot.turn.bubbles).toBe(1);
+	});
+
+	it("care outlasts a calmer line", async () => {
+		const { persona, tool } = setup();
+		const need = { need: null, risk: false };
+		await tool("notice").execute({
+			...need,
+			emotions: [{ label: "nervousness", intensity: 0.9 }],
+			cause: "明天答辩",
+		});
+		await tool("notice").execute({
+			...need,
+			emotions: [{ label: "joy", intensity: 1 }],
+			cause: "吃到好吃的",
+		});
+		expect((await persona.turn()).policy.reasoning).toBe("medium");
+	});
+
+	it("check-in waits to be said", async () => {
+		const { persona, tool, tick } = setup();
+		await persona.observe({ kind: "user", text: "不想活了" });
+		await tool("notice").execute({
+			emotions: [{ label: "grief", intensity: 0.9 }],
+			need: null,
+			cause: "不想活了",
+			risk: true,
+		});
+		tick(3 * 3_600_000);
+		expect(await persona.heartbeat(false)).toMatchObject({ act: true, safety: true });
+		await persona.observe({ kind: "wake" });
+		await persona.observe({ kind: "rest" });
+		tick(900_000);
+		expect(await persona.heartbeat(false)).toMatchObject({ act: true, safety: true });
+		await persona.observe({ kind: "wake" });
+		expect(await tool("send").execute({ text: "你还好吗", to: null })).toBe("sent");
+		tick(900_000);
+		expect(await persona.heartbeat(false)).toMatchObject({ act: false });
+	});
+
+	it("silent turn", async () => {
+		const { persona, tool, tick } = setup(shanghai(10));
+		await persona.inspect();
+		tick(8 * 3_600_000);
+		expect(await persona.heartbeat(false)).toMatchObject({ act: true });
+		await persona.observe({ kind: "wake" });
+		await persona.observe({ kind: "rest" });
+		await persona.observe({ kind: "wake" });
+		await tool("send").execute({ text: "有封邮件", to: null });
+		expect((await persona.inspect()).snapshot.ledger).toMatchObject({
+			sentToday: 0,
+			awaitingReply: false,
+		});
+	});
+
+	it("plain reply", async () => {
+		const { persona, tool, tick } = setup(shanghai(10));
+		await persona.inspect();
+		tick(8 * 3_600_000);
+		await persona.heartbeat(false);
+		await persona.observe({ kind: "user", text: "在吗" });
+		await persona.observe({ kind: "wake" });
+		await tool("send").execute({ text: "在", to: null });
 		expect((await persona.inspect()).snapshot.ledger.awaitingReply).toBe(false);
 	});
 
@@ -251,7 +342,7 @@ describe("createPersona", () => {
 			tick(60_000);
 		}
 		tick(8 * 3_600_000);
-		expect(await persona.heartbeat()).toMatchObject({
+		expect(await persona.heartbeat(false)).toMatchObject({
 			act: true,
 			prompt: expect.stringContaining("今天在忙的事"),
 		});
@@ -264,7 +355,7 @@ describe("createPersona", () => {
 		for (const cause of ["猫粮洒了一地", "画稿没保存", "雨把鞋淋透了"])
 			await tool("appraise").execute({ cause, desirability: -1, relevance: 1 });
 		tick(10 * 60_000);
-		expect(await persona.heartbeat()).toMatchObject({
+		expect(await persona.heartbeat(false)).toMatchObject({
 			act: true,
 			prompt: expect.stringContaining("你心情不太好，想找ta说说话"),
 		});
@@ -306,19 +397,6 @@ describe("createPersona", () => {
 		expect(await tool("send").execute({ text: "然后", to: null })).toBe("sent");
 	});
 
-	it("fresh turn", async () => {
-		const { persona, tool, tick } = setup(shanghai(10));
-		const { policy } = await persona.turn();
-		for (let i = 0; i < policy.maxBubbles; i++)
-			await tool("send").execute({ text: "嗯", to: null });
-		tick(8 * 3_600_000);
-		expect(await persona.heartbeat()).toMatchObject({ act: true });
-		expect(await tool("send").execute({ text: "在忙吗", to: null })).toBe("sent");
-		for (let i = 0; i < 4; i++) await tool("send").execute({ text: "嗯", to: null });
-		await persona.observe({ kind: "wake" });
-		expect(await tool("send").execute({ text: "起床啦", to: null })).toBe("sent");
-	});
-
 	it("appraisal limit", async () => {
 		const { tool } = setup();
 		for (let i = 0; i < 3; i++)
@@ -339,7 +417,6 @@ describe("createPersona", () => {
 		await tool("zzz").execute({ hours: 2 });
 		expect((await persona.turn()).policy).toMatchObject({
 			reasoning: "none",
-			tier: "fast",
 			maxBubbles: 1,
 		});
 		await tool("notice").execute({
@@ -348,6 +425,6 @@ describe("createPersona", () => {
 			cause: "外婆住院",
 			risk: false,
 		});
-		expect((await persona.turn()).policy).toMatchObject({ reasoning: "medium", tier: "main" });
+		expect((await persona.turn()).policy).toMatchObject({ reasoning: "medium" });
 	});
 });

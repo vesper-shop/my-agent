@@ -19,7 +19,6 @@ const Daily = v.object({
 		generatedAt: v.pipe(v.string(), v.isoTimestamp()),
 		sections: v.array(
 			v.object({
-				label: v.string(),
 				items: v.array(
 					v.object({
 						title: v.string(),

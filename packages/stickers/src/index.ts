@@ -37,7 +37,7 @@ export interface StickersOptions {
 }
 
 export interface Stickers {
-	pick(text: string, recent: string[]): Promise<string | null>;
+	pick(text: string, recent: string[]): Promise<{ url: string; text: string } | null>;
 	recognize(key: string, look: () => Promise<string>): Promise<string>;
 }
 
@@ -106,7 +106,10 @@ export function createStickers({ random, decide, store, seen }: StickersOptions)
 			last = sticker;
 			since = 0;
 			store.save({ since, last });
-			return sticker.url;
+			return {
+				url: sticker.url,
+				text: `（发了一个表情包：${categories[answers.category.choice]}）`,
+			};
 		},
 	};
 }

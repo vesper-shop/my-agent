@@ -1,5 +1,6 @@
 import type {
 	Channel,
+	ChannelAddress,
 	ChannelName,
 	InboundMessage,
 	InboundText,
@@ -15,6 +16,7 @@ export { said } from "./render";
 export interface Logged {
 	id: string;
 	role: Role;
+	from: string | null;
 	text: string;
 	at: number;
 }
@@ -35,7 +37,6 @@ export interface Utterance {
 }
 
 export interface Place {
-	direct: boolean;
 	comment: boolean;
 }
 
@@ -48,7 +49,7 @@ export interface Conversation {
 	say(utterance: Utterance): Promise<void>;
 	direct(): boolean | null;
 	where(to: number | null): Place | null;
-	sticker(url: string, to: number | null): Promise<void>;
+	sticker(url: string, text: string, to: number | null): Promise<void>;
 	photo(image: Blob, text: string, to: number | null): Promise<void>;
 	unsend(): Promise<string>;
 	react(reaction: Reaction, to: number): Promise<void>;
@@ -59,13 +60,6 @@ const TYPING_MS = 4500;
 const UNSEND_MS = 2 * MINUTE;
 const KEEP_MS = 7 * 24 * 60 * MINUTE;
 
-const CHATS = `CREATE TABLE IF NOT EXISTS chats (
-	key TEXT PRIMARY KEY,
-	channel TEXT NOT NULL CHECK (channel IN ('telegram', 'feishu', 'discord')),
-	chat_id TEXT NOT NULL,
-	direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
-	at INTEGER NOT NULL
-)`;
 const SCHEMA = [
 	`CREATE TABLE IF NOT EXISTS chat (
 		ref INTEGER PRIMARY KEY,
@@ -78,7 +72,13 @@ const SCHEMA = [
 		at INTEGER NOT NULL,
 		UNIQUE (chat, message_id)
 	)`,
-	CHATS,
+	`CREATE TABLE IF NOT EXISTS chats (
+		key TEXT PRIMARY KEY,
+		channel TEXT NOT NULL CHECK (channel IN ('telegram', 'feishu', 'discord')),
+		chat_id TEXT NOT NULL,
+		direct INTEGER NOT NULL CHECK (direct IN (0, 1)),
+		at INTEGER NOT NULL
+	)`,
 	"CREATE TABLE IF NOT EXISTS turn (id INTEGER PRIMARY KEY CHECK (id = 1), key TEXT NOT NULL)",
 	`CREATE TABLE IF NOT EXISTS posts (
 		chat TEXT NOT NULL,
@@ -88,14 +88,6 @@ const SCHEMA = [
 	)`,
 ];
 
-const WITH_DISCORD = [
-	"ALTER TABLE chats RENAME TO chats_old",
-	CHATS,
-	"INSERT INTO chats (key, channel, chat_id, direct, at) SELECT key, channel, chat_id, direct, at FROM chats_old",
-	"DROP TABLE chats_old",
-];
-
-const Defined = v.array(v.object({ sql: v.string() }));
 const Ref = v.tuple([v.object({ ref: v.number() })]);
 const QuotedRows = v.array(v.object({ role: v.picklist(["user", "assistant"]), text: v.string() }));
 const Answered = v.array(
@@ -135,12 +127,6 @@ const key = (name: ChannelName, chatId: string) => `${name}:${chatId}`;
 export function createConversation(options: ConversationOptions): Conversation {
 	const { sql, channel, clock, wait } = options;
 	for (const statement of SCHEMA) sql.exec(statement);
-	const [chats] = v.parse(
-		Defined,
-		sql.exec("SELECT sql FROM sqlite_master WHERE name = 'chats'").toArray(),
-	);
-	if (chats && !chats.sql.includes("'discord'"))
-		for (const statement of WITH_DISCORD) sql.exec(statement);
 
 	const row = (chat: string) => {
 		const rows = sql
@@ -228,6 +214,12 @@ export function createConversation(options: ConversationOptions): Conversation {
 		return ref;
 	};
 
+	function keep(chat: string, sent: string, { topic, post }: ChannelAddress, text: string) {
+		const at = clock();
+		record(chat, sent, topic, post, "assistant", text, at);
+		options.log({ id: crypto.randomUUID(), role: "assistant", from: null, text, at });
+	}
+
 	function mark(post: InboundText) {
 		sql.exec("DELETE FROM posts WHERE at < ?", post.sentAt - KEEP_MS);
 		sql.exec(
@@ -244,17 +236,14 @@ export function createConversation(options: ConversationOptions): Conversation {
 			const id = `${message.channel}:${message.eventId}`;
 			const chat =
 				message.kind === "reaction" ? reacted(message) : key(message.channel, message.chatId);
+			const about = message.kind === "reaction" ? message.messageId : message.quoted;
 			const [quoted] =
-				message.kind === "reaction" || message.quoted === null
+				about === null
 					? []
 					: v.parse(
 							QuotedRows,
 							sql
-								.exec(
-									"SELECT role, text FROM chat WHERE chat = ? AND message_id = ?",
-									chat,
-									message.quoted,
-								)
+								.exec("SELECT role, text FROM chat WHERE chat = ? AND message_id = ?", chat, about)
 								.toArray(),
 						);
 			if (message.kind === "post") mark(message);
@@ -264,9 +253,10 @@ export function createConversation(options: ConversationOptions): Conversation {
 					.exec("SELECT 1 FROM posts WHERE chat = ? AND message_id = ?", chat, message.thread)
 					.toArray().length > 0;
 			const text = said(message, { quoted: quoted ? quoted : null, seen, linked, comment });
-			if (!options.log({ id, role: "user", text, at: message.sentAt })) return null;
+			const from = message.kind === "reaction" ? null : message.from;
+			if (!options.log({ id, role: "user", from, text, at: message.sentAt })) return null;
 			if (message.kind === "reaction")
-				return { id, chat, text, at: message.sentAt, ref: null, user: true, quiet: false };
+				return { id, chat, text, at: message.sentAt, ref: null, user: true };
 			const at = key(message.channel, message.chatId);
 			const ref = record(
 				at,
@@ -285,7 +275,7 @@ export function createConversation(options: ConversationOptions): Conversation {
 				message.direct ? 1 : 0,
 				message.sentAt,
 			);
-			return { id, chat, text, at: message.sentAt, ref, user: true, quiet: false };
+			return { id, chat, text, at: message.sentAt, ref, user: true };
 		},
 		home,
 		current,
@@ -302,10 +292,7 @@ export function createConversation(options: ConversationOptions): Conversation {
 					await wait(Math.min(left, TYPING_MS));
 				}
 			}
-			const sent = await out.send(address, text, quote);
-			const at = clock();
-			record(where.key, sent, address.topic, address.post, "assistant", text, at);
-			options.log({ id: crypto.randomUUID(), role: "assistant", text, at });
+			keep(where.key, await out.send(address, text, quote), address, text);
 		},
 		direct() {
 			const chat = current();
@@ -317,20 +304,17 @@ export function createConversation(options: ConversationOptions): Conversation {
 			return found ? found.direct === 1 : null;
 		},
 		where(to) {
-			if (to === null) return home() === null ? null : { direct: true, comment: false };
+			if (to === null) return home() === null ? null : { comment: false };
 			const found = answered(to);
-			return found ? { direct: found.direct === 1, comment: found.comment === 1 } : null;
+			return found ? { comment: found.comment === 1 } : null;
 		},
-		async sticker(url, to) {
+		async sticker(url, text, to) {
 			const { at: where, quote, address } = aim(to);
-			await channel(where.channel).sticker(address, url, quote);
+			keep(where.key, await channel(where.channel).sticker(address, url, quote), address, text);
 		},
 		async photo(image, text, to) {
 			const { at: where, quote, address } = aim(to);
-			const sent = await channel(where.channel).photo(address, image, quote);
-			const at = clock();
-			record(where.key, sent, address.topic, address.post, "assistant", text, at);
-			options.log({ id: crypto.randomUUID(), role: "assistant", text, at });
+			keep(where.key, await channel(where.channel).photo(address, image, quote), address, text);
 		},
 		async unsend() {
 			const [sent] = v.parse(
@@ -350,10 +334,11 @@ export function createConversation(options: ConversationOptions): Conversation {
 			options.log({
 				id: crypto.randomUUID(),
 				role: "assistant",
+				from: null,
 				text: `（撤回了「${sent.text}」）`,
 				at: now,
 			});
-			return "unsent";
+			return `took back「${sent.text}」`;
 		},
 		async react(reaction, to) {
 			const found = answered(to);

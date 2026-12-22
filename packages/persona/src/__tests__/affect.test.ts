@@ -11,6 +11,7 @@ import { deriveTraits } from "../traits";
 import { appraisal, character } from "./fixture";
 
 const traits = deriveTraits(character.ocean);
+const together = () => 0;
 const still = () => 0;
 const MIN = 60_000;
 const kinds = (a: Partial<Appraisal>) =>
@@ -67,10 +68,10 @@ describe("affect dynamics", () => {
 			appraisal({ cause: "x", desirability: -1, prospect: "unconfirmed" }),
 			0,
 		);
-		const during = advanceAffect(scared, traits, 0, 10 * MIN, still, 0);
+		const during = advanceAffect(scared, traits, 0, 10 * MIN, still, 0, together);
 		expect(during.mood.p).toBeLessThan(traits.home.p - 0.2);
 		expect(moodOctant(during.mood).word).toBe("anxious");
-		const later = advanceAffect(during, traits, 10 * MIN, 24 * 60 * MIN, still, 0);
+		const later = advanceAffect(during, traits, 10 * MIN, 24 * 60 * MIN, still, 0, together);
 		expect(later.emotions).toHaveLength(0);
 		expect(Math.abs(later.mood.p - traits.home.p)).toBeLessThan(0.1);
 	});
@@ -81,12 +82,12 @@ describe("affect dynamics", () => {
 			emotions: [],
 			...calm,
 		};
-		const later = advanceAffect(away, traits, 0, traits.moodHalfLifeMin * MIN, still, 0);
+		const later = advanceAffect(away, traits, 0, traits.moodHalfLifeMin * MIN, still, 0, together);
 		expect(traits.home.p - later.mood.p).toBeCloseTo(0.2, 2);
 	});
 
 	it("noise", () => {
-		const moved = advanceAffect(home, traits, 0, 60 * MIN, () => 1, 0);
+		const moved = advanceAffect(home, traits, 0, 60 * MIN, () => 1, 0, together);
 		expect(moved.mood.p).toBeGreaterThan(traits.home.p);
 	});
 });

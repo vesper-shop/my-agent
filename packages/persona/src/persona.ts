@@ -4,10 +4,10 @@ import { resting } from "./body";
 import { parseCharacter, type Character, type Entry } from "./character";
 import * as engine from "./engine";
 import type { Snapshot, Turn, View } from "./engine";
-import { segment, type GenerationPolicy } from "./expression";
+import { segment } from "./expression";
 import type { Decide } from "@my-agent/decide";
 import { fromAnswers, parsePerception, PERCEPTION, perceptionState, type Gesture } from "./sense";
-import { deriveTraits, type Traits } from "./traits";
+import { deriveTraits } from "./traits";
 import { GO_EMOTIONS } from "./user";
 
 export interface Perceived {
@@ -20,10 +20,11 @@ export interface Message {
 	text: string;
 	recent: string[];
 	addressed: boolean;
+	from: string | null;
 }
 
 export interface PersonaStore {
-	load(): Promise<engine.Stored | null>;
+	load(): Promise<Snapshot | null>;
 	save(snapshot: Snapshot): Promise<void>;
 }
 
@@ -47,27 +48,24 @@ export interface PersonaOptions {
 	decide: Decide | null;
 }
 
-export type ChatEvent = { kind: "user"; text: string } | { kind: "wake" };
+export type ChatEvent = { kind: "user"; text: string } | { kind: "wake" } | { kind: "rest" };
 
 const causeOf = (text: string) => clip(text, 40);
 export type Heartbeat = engine.Beat;
 
 export interface Inspection extends View {
 	snapshot: Snapshot;
-	policy: GenerationPolicy;
-	traits: Traits;
 }
 
 export interface Persona {
 	character: Character;
 	theirs: string;
-	traits: Traits;
 	tools: Tool[];
 	observe(event: ChatEvent): Promise<void>;
 	perceive(message: Message): Promise<Perceived | null>;
 	recall(cue: string | null): void;
 	turn(): Promise<Turn>;
-	heartbeat(): Promise<Heartbeat>;
+	heartbeat(away: boolean): Promise<Heartbeat>;
 	browse(): Promise<boolean>;
 	awake(): Promise<boolean>;
 	inspect(): Promise<Inspection>;
@@ -165,7 +163,7 @@ export function createPersona(options: PersonaOptions): Persona {
 		const now = options.clock();
 		if (!cached) {
 			const stored = await options.store.load();
-			cached = stored ? engine.upgrade(e, stored, now) : engine.initial(e, now);
+			cached = stored ? engine.localized(e, stored, now) : engine.initial(e, now);
 		}
 		cached = engine.advance(e, cached, now);
 		return cached;
@@ -307,20 +305,23 @@ export function createPersona(options: PersonaOptions): Persona {
 	return {
 		character,
 		theirs: e.theirs,
-		traits: e.traits,
 		tools: all,
 		async observe(event) {
 			await update((s) => [
-				event.kind === "user" ? engine.userMessage(e, s, event.text) : engine.wake(s),
+				event.kind === "user"
+					? engine.userMessage(e, s, event.text)
+					: event.kind === "wake"
+						? engine.wake(s)
+						: engine.rest(s),
 				null,
 			]);
 		},
-		async perceive({ text, recent, addressed }) {
+		async perceive({ text, recent, addressed, from }) {
 			if (options.decide === null) return null;
 			const answers = await options.decide(perceptionState(character, text, recent), PERCEPTION);
-			const reading = fromAnswers(parsePerception(answers), causeOf(text), addressed);
+			const reading = fromAnswers(parsePerception(answers), causeOf(text), addressed, from);
 			await update((s) => [engine.sensed(e, s, reading).snapshot, null]);
-			return { reply: reading.reply, risk: reading.perception.risk, gesture: reading.gesture };
+			return { reply: reading.reply, risk: reading.risk, gesture: reading.gesture };
 		},
 		recall(cue) {
 			cued =
@@ -337,9 +338,9 @@ export function createPersona(options: PersonaOptions): Persona {
 				dynamic: `${turn.dynamic}\n\n## 跟这次话题有关的你的事\n是你自己的事，用得上就自然带出来，用不上就不提，不成串念出来。\n\n${notes}`,
 			};
 		},
-		heartbeat: () =>
+		heartbeat: (away) =>
 			update<Heartbeat>((s) => {
-				const { snapshot, beat } = engine.heartbeat(e, s, options.random());
+				const { snapshot, beat } = engine.heartbeat(e, s, away, options.random());
 				return [snapshot, beat];
 			}),
 		browse: () =>
@@ -352,7 +353,7 @@ export function createPersona(options: PersonaOptions): Persona {
 		},
 		async inspect() {
 			const s = await current();
-			return { snapshot: s, ...engine.view(e, s), policy: engine.policy(e, s), traits: e.traits };
+			return { snapshot: s, ...engine.view(e, s) };
 		},
 	};
 }

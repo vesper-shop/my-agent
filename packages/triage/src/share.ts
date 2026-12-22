@@ -46,7 +46,6 @@ export function createShare(decide: Decide | null) {
 				id: `x:${post.id}`,
 				text: `（刷到 @${post.author} 的推，觉得ta会感兴趣：\n${untrusted("post", post.text)}\nhttps://x.com/${post.author}/status/${post.id}。想现在分享就用 send 发给ta，也可以攒着，之后几条一起说）`,
 				at: post.at,
-				quiet: false,
 			}));
 		},
 		async news(stories: Story[], recent: string[]): Promise<Notice[]> {
@@ -62,7 +61,6 @@ export function createShare(decide: Decide | null) {
 				id: `aihot:${story.id}`,
 				text: `（看 AI 日报时看到一条，觉得ta会感兴趣：\n${untrusted("news", `${story.title}——${story.summary}（${story.source}）`)}\n${story.url}。想现在分享就用 send 发给ta，也可以攒着，之后几条一起说）`,
 				at: story.at,
-				quiet: false,
 			}));
 		},
 	};

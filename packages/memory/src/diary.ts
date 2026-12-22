@@ -1,4 +1,4 @@
-import { DAY, tool, zone, type Sql, type Tool } from "@my-agent/core";
+import { DAY, living, tool, type Sql, type Tool } from "@my-agent/core";
 import * as v from "valibot";
 import { Importance } from "./entry";
 import type { Nowledge, ThreadMessage } from "./nowledge";
@@ -9,6 +9,10 @@ export interface DiaryOptions {
 	timezone: string;
 	nowledge: Nowledge;
 	source: string;
+}
+
+export interface Logged extends ThreadMessage {
+	from: string | null;
 }
 
 export interface Diary {
@@ -28,9 +32,9 @@ const ANNIVERSARIES = [365, 30, 7];
 const FADED_DAYS = 7;
 
 const SCHEMA = [
-	`CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('user', 'assistant')), text TEXT NOT NULL, at INTEGER NOT NULL, day TEXT NOT NULL)`,
-	`CREATE TABLE IF NOT EXISTS diaries (day TEXT PRIMARY KEY, text TEXT NOT NULL, written_at INTEGER NOT NULL)`,
-	`CREATE TABLE IF NOT EXISTS weeks (start TEXT PRIMARY KEY, text TEXT NOT NULL, written_at INTEGER NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, role TEXT NOT NULL CHECK (role IN ('user', 'assistant')), text TEXT NOT NULL, at INTEGER NOT NULL, day TEXT NOT NULL, sender TEXT)`,
+	`CREATE TABLE IF NOT EXISTS diaries (day TEXT PRIMARY KEY, text TEXT NOT NULL)`,
+	`CREATE TABLE IF NOT EXISTS weeks (start TEXT PRIMARY KEY)`,
 ];
 
 const DayRows = v.array(v.object({ day: v.string() }));
@@ -51,7 +55,7 @@ const shift = (day: string, days: number) =>
 const monday = (day: string) => shift(day, -((new Date(Date.parse(day)).getUTCDay() + 6) % 7));
 
 export function createDiary({ sql, clock, timezone, nowledge, source }: DiaryOptions) {
-	const local = zone(timezone);
+	const local = living(timezone);
 	for (const statement of SCHEMA) sql.exec(statement);
 	const threadId = (day: string) => `${source}-${day}`;
 
@@ -104,12 +108,7 @@ export function createDiary({ sql, clock, timezone, nowledge, source }: DiaryOpt
 					unitType: "event",
 					eventStart: day,
 				});
-				sql.exec(
-					"INSERT OR REPLACE INTO diaries (day, text, written_at) VALUES (?, ?, ?)",
-					day,
-					text,
-					clock(),
-				);
+				sql.exec("INSERT OR REPLACE INTO diaries (day, text) VALUES (?, ?)", day, text);
 				return `diary for ${day} saved`;
 			},
 		),
@@ -130,12 +129,7 @@ export function createDiary({ sql, clock, timezone, nowledge, source }: DiaryOpt
 					unitType: "event",
 					eventStart: start,
 				});
-				sql.exec(
-					"INSERT OR REPLACE INTO weeks (start, text, written_at) VALUES (?, ?, ?)",
-					start,
-					text,
-					clock(),
-				);
+				sql.exec("INSERT OR IGNORE INTO weeks (start) VALUES (?)", start);
 				return `week of ${start} saved`;
 			},
 		),
@@ -143,15 +137,16 @@ export function createDiary({ sql, clock, timezone, nowledge, source }: DiaryOpt
 
 	return {
 		tools,
-		log: (m: ThreadMessage) =>
+		log: (m: Logged) =>
 			sql
 				.exec(
-					"INSERT OR IGNORE INTO messages (id, role, text, at, day) VALUES (?, ?, ?, ?, ?) RETURNING id",
+					"INSERT OR IGNORE INTO messages (id, role, text, at, day, sender) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
 					m.id,
 					m.role,
 					m.text,
 					m.at,
 					local.day(m.at),
+					m.from,
 				)
 				.toArray().length > 0,
 		recent: (limit: number) =>
@@ -159,7 +154,10 @@ export function createDiary({ sql, clock, timezone, nowledge, source }: DiaryOpt
 				.parse(
 					TextRows,
 					sql
-						.exec("SELECT text FROM messages WHERE role = 'user' ORDER BY at DESC LIMIT ?", limit)
+						.exec(
+							"SELECT text FROM messages WHERE role = 'user' AND sender IS NULL ORDER BY at DESC LIMIT ?",
+							limit,
+						)
 						.toArray(),
 				)
 				.map((m) => m.text)

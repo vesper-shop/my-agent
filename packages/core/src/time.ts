@@ -17,6 +17,10 @@ export function minutesOf(clock: string): number {
 	return Number(match[1]) * 60 + Number(match[2]);
 }
 
+export const DAWN = 4 * 60;
+
+export const sinceDawn = (clock: string) => (minutesOf(clock) - DAWN + 1440) % 1440;
+
 const zones = new Map<string, Zone>();
 
 export function zone(timezone: string): Zone {
@@ -50,4 +54,13 @@ export function zone(timezone: string): Zone {
 	};
 	zones.set(timezone, created);
 	return created;
+}
+
+export function living(timezone: string): Zone {
+	const local = zone(timezone);
+	return {
+		...local,
+		day: (at) => local.day(at - DAWN * MINUTE),
+		minutes: (at) => sinceDawn(local.clock(at)),
+	};
 }

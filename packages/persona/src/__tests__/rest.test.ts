@@ -11,6 +11,7 @@ describe("proactiveGate", () => {
 	const gate = (over: Partial<GateInput>) =>
 		proactiveGate({
 			alertness: "awake",
+			away: false,
 			drives: lonely,
 			chance: 0.2,
 			ledger,
@@ -18,6 +19,10 @@ describe("proactiveGate", () => {
 			roll: 0,
 			...over,
 		});
+
+	it("phone away", () => {
+		expect(gate({ away: true })).toMatchObject({ open: false, reason: "phone is away" });
+	});
 
 	it("strongest drive", () => {
 		expect(gate({})).toMatchObject({ open: true, drive: "connection" });
@@ -73,6 +78,8 @@ describe("user behaviour signals", () => {
 		expect(signals(model, { length: 40, localHour: 21 })).toEqual([]);
 		expect(signals(model, { length: 5, localHour: 3 })).toEqual(["unusual_hour", "much_shorter"]);
 		expect(signals(model, { length: 200, localHour: 21 })).toEqual(["much_longer"]);
+		expect(signals(model, { length: 0, localHour: 21 })).toEqual([]);
+		expect(recordUserMessage(model, 0, 21, 31).typicalLength).toBe(model.typicalLength);
 	});
 
 	it("his hours move with theirs timezone", () => {

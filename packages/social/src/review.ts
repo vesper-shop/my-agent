@@ -56,7 +56,7 @@ const CHECKS: Record<string, Check> = {
 	},
 	voice: {
 		question:
-			"Does `draft` read like a post `companion` would write herself: plain whole sentences about her own life and feelings, in her own easy voice, rather than chat fragments or a performance?",
+			"Does `draft` read like a post `companion` would write herself: plain whole sentences about her own life, thoughts, tastes or feelings, in her own easy voice, rather than chat fragments or a performance?",
 		fails: (p) => p < 0.5,
 		reason: "it does not sound like you",
 	},

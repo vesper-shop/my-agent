@@ -33,7 +33,7 @@ const state = vi.hoisted(() => {
 
 const fake: Channel = {
 	send: async () => "1",
-	sticker: async () => {},
+	sticker: async () => "s",
 	photo: async () => "1",
 	typing: async () => {},
 	react: async () => {},
@@ -60,7 +60,6 @@ function fakeAdapter(): TelegramAdapter {
 					kind: "command",
 					channel: "telegram",
 					senderId: "42",
-					eventId: "1",
 					name: "help",
 					args: "",
 					chatId: "42",

@@ -1,4 +1,4 @@
-import { MINUTE } from "@my-agent/core";
+import { DAY, MINUTE } from "@my-agent/core";
 import { experience, fadeMomentum, momentumMood, type Momentum } from "./reward";
 import type { Pad, Traits } from "./traits";
 
@@ -28,7 +28,8 @@ export type OccEmotion =
 	| "satisfaction"
 	| "shame"
 	| "surprise"
-	| "boredom";
+	| "boredom"
+	| "longing";
 
 export const OCC: Record<OccEmotion, Pad> = {
 	admiration: { p: 0.5, a: 0.3, d: -0.2 },
@@ -57,6 +58,7 @@ export const OCC: Record<OccEmotion, Pad> = {
 	shame: { p: -0.3, a: 0.1, d: -0.6 },
 	surprise: { p: 0, a: 0.75, d: 0.12 },
 	boredom: { p: -0.67, a: -0.72, d: -0.49 },
+	longing: { p: -0.8, a: 0.2, d: -0.6 },
 };
 
 export interface Appraisal {
@@ -106,6 +108,7 @@ const PERSISTENCE: Record<OccEmotion, number> = {
 	disliking: 0.59,
 	hate: 0.59,
 	boredom: 0.56,
+	longing: 2.31,
 };
 
 const RELEVANCE_FLOOR = 0.3;
@@ -118,6 +121,8 @@ const HABITUATION_WINDOW_MS = 3 * 3_600_000;
 const HABITUATION_FACTOR = 0.75;
 const MOOD_CHANGE_MIN = 10;
 const MOOD_REACH = 0.6;
+const FAINT = 0.05;
+const LONGING_HALF_MS = 1.5 * DAY;
 
 const relevanceScale = ({ relevance }: Appraisal) =>
 	relevance === null ? 1 : RELEVANCE_FLOOR + (1 - RELEVANCE_FLOOR) * relevance;
@@ -130,7 +135,7 @@ export function emotionsFrom(appraisal: Appraisal): { kind: OccEmotion; intensit
 	const relevance = relevanceScale(appraisal);
 	const add = (kind: OccEmotion, value: number, scale: number) => {
 		const intensity = Math.min(1, Math.abs(value) * scale);
-		if (intensity >= 0.05) out.push({ kind, intensity });
+		if (intensity >= FAINT) out.push({ kind, intensity });
 	};
 	const d = appraisal.desirability;
 	const act = appraisal.action;
@@ -308,6 +313,11 @@ function emotionCenter(emotions: ActiveEmotion[]): { at: Pad; intensity: number 
 	};
 }
 
+export function longing(apartMs: number, closeness: number, traits: Traits): number {
+	const apart = apartMs ** 2;
+	return Math.min(1, (closeness * traits.negativeGain * apart) / (apart + LONGING_HALF_MS ** 2));
+}
+
 export function advanceAffect(
 	affect: Affect,
 	traits: Traits,
@@ -315,6 +325,7 @@ export function advanceAffect(
 	now: number,
 	gaussian: () => number,
 	contagion: number,
+	longingAt: (t: number) => number,
 ): Affect {
 	let mood = affect.mood;
 	let emotions = affect.emotions;
@@ -357,14 +368,27 @@ export function advanceAffect(
 		const load = Math.max(0, -mood.p) * ((mood.a + 1) / 2);
 		const keep = Math.exp(-minutes / STRESS_TAU_MIN);
 		stress = stress * keep + load * (1 - keep);
-		momentum = fadeMomentum(momentum, step);
-		emotions = emotions
+		t += step;
+		const missing = longingAt(t);
+		momentum = fadeMomentum(momentum, -missing, step);
+		const lasting = emotions
 			.map((e) => ({
 				...e,
 				intensity: e.intensity * decay(step, traits.emotionHalfLifeMin * e.persistence),
 			}))
-			.filter((e) => e.intensity >= 0.05);
-		t += step;
+			.filter((e) => e.intensity >= FAINT);
+		if (missing >= FAINT && !lasting.some((e) => e.kind === "longing" && e.intensity >= missing))
+			emotions = [
+				...lasting.filter((e) => e.kind !== "longing"),
+				{
+					kind: "longing",
+					intensity: missing,
+					cause: "有一阵子没和ta说上话了",
+					at: t,
+					persistence: PERSISTENCE.longing,
+				},
+			];
+		else emotions = lasting;
 	}
 	return { mood, emotions, momentum, stress };
 }

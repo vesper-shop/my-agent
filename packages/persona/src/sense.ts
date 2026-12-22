@@ -257,13 +257,19 @@ const bipolar = (a: { score: number }) => a.score / 2 - 1;
 const significant = (n: number) => (Math.abs(n) < DEADBAND ? null : n);
 
 export interface Sensed {
-	perception: Omit<Perception, "at">;
+	perception: Omit<Perception, "at"> | null;
 	appraisal: Appraisal | null;
+	risk: boolean;
 	reply: boolean;
 	gesture: Gesture | null;
 }
 
-export function fromAnswers(answers: PerceptionAnswers, cause: string, addressed: boolean): Sensed {
+export function fromAnswers(
+	answers: PerceptionAnswers,
+	cause: string,
+	addressed: boolean,
+	from: string | null,
+): Sensed {
 	const strength = answers.intensity.score / 4;
 	const [top, ...rest] = answers.emotion.probabilities;
 	if (!top) throw new Error("Decision answer for emotion has no options");
@@ -291,10 +297,11 @@ export function fromAnswers(answers: PerceptionAnswers, cause: string, addressed
 	const appeal = significant(bipolar(answers.appeal));
 	const prospect = answers.prospect.choice;
 	const appraisal: Appraisal = {
-		cause: `ta说「${cause}」`,
+		cause: from === null ? `ta说「${cause}」` : `「${cause}」`,
 		desirability: forMe,
 		prospect: forMe !== null && prospect !== "none" ? prospect : null,
-		fortune: forUser === null ? null : { of: "user", desirability: forUser },
+		fortune:
+			forUser === null ? null : { of: from === null ? "user" : "liked", desirability: forUser },
 		action: action === null ? null : { agent: "user", praiseworthiness: action },
 		appealingness: appeal,
 		novelty: answers.novelty.score / 4,
@@ -304,7 +311,8 @@ export function fromAnswers(answers: PerceptionAnswers, cause: string, addressed
 	const valenced = [forMe, forUser, action, appeal].some((x) => x !== null);
 	const felt = valenced || emotionsFrom(appraisal).length > 0;
 	return {
-		perception,
+		perception: from === null ? perception : null,
+		risk,
 		appraisal: felt ? appraisal : null,
 		reply: risk || answers.reply.noul >= (addressed ? REPLY_THRESHOLD : JOIN_THRESHOLD),
 		gesture: none.p < NO_GESTURE_CEILING && tapped.option !== "none" ? tapped.option : null,

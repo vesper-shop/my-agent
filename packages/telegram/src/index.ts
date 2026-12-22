@@ -146,7 +146,8 @@ export function createTelegram(config: TelegramConfig): TelegramAdapter {
 			);
 		},
 		async sticker(to, url, quote) {
-			await api.sendSticker(to.chatId, url, place(to, quote));
+			const sent = await api.sendSticker(to.chatId, url, place(to, quote));
+			return String(sent.message_id);
 		},
 		async photo(to, image, quote) {
 			const sent = await api.sendPhoto(to.chatId, await picture(image), place(to, quote));
@@ -276,7 +277,6 @@ export function createTelegram(config: TelegramConfig): TelegramAdapter {
 				kind: "command",
 				channel: "telegram",
 				senderId: String(ctx.from.id),
-				eventId: String(ctx.update.update_id),
 				chatId: String(ctx.chat.id),
 				topic: spot(ctx.message).topic,
 				quote: direct ? null : String(ctx.message.message_id),

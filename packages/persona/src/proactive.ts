@@ -27,6 +27,7 @@ export const newLedger = (day: string): ProactiveLedger => ({
 
 export interface GateInput {
 	alertness: Alertness;
+	away: boolean;
 	drives: Drives;
 	chance: number;
 	ledger: ProactiveLedger;
@@ -42,6 +43,7 @@ export function proactiveGate(input: GateInput): GateResult {
 	const closed = (reason: string): GateResult => ({ open: false, reason, ledger });
 
 	if (resting(input.alertness)) return closed(`companion is ${input.alertness}`);
+	if (input.away) return closed("phone is away");
 	if (ledger.awaitingReply) return closed("last proactive message is unanswered");
 	if (ledger.sentToday >= DAILY_LIMIT) return closed("daily limit reached");
 

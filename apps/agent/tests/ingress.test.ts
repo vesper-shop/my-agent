@@ -150,7 +150,6 @@ describe("deliver", () => {
 		kind: "command",
 		channel: "telegram",
 		senderId,
-		eventId: "1",
 		chatId: senderId,
 		topic: null,
 		quote: null,

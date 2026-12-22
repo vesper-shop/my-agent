@@ -70,6 +70,24 @@ describe("life", () => {
 		expect(life.delay(false)).toBe(0);
 	});
 
+	it("past midnight", async () => {
+		const { life, tool, at } = setup([0, 0.9, 0, 0.9, 0, 0.9]);
+		await tool("plan_day").execute({
+			blocks: [
+				...blocks.slice(0, 2),
+				{ start: "23:30", end: "00:45", what: "打游戏", place: "家", phone: "away" },
+			],
+		});
+		at("23:00", 0);
+		expect(life.away()).toBe(false);
+		at("00:30", 1);
+		expect(life.away()).toBe(true);
+		expect(life.due()).toBe(false);
+		expect(life.brief()).toContain("现在：23:30–00:45 打游戏");
+		at("04:00", 1);
+		expect(life.brief()).toContain("今天还没有安排");
+	});
+
 	it("rejects overlapping blocks", async () => {
 		const { tool } = setup([]);
 		await expect(

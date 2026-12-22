@@ -1,4 +1,4 @@
-import { DAY, zone, type Sql } from "@my-agent/core";
+import { DAY, living, sinceDawn, type Sql } from "@my-agent/core";
 import * as v from "valibot";
 
 export type Phone = "free" | "glance" | "away";
@@ -49,20 +49,22 @@ export type Store = ReturnType<typeof createStore>;
 
 export function createStore(sql: Sql, clock: () => number, timezone: string) {
 	for (const statement of SCHEMA) sql.exec(statement);
-	const local = zone(timezone);
+	const local = living(timezone);
 	const ago = (days: number) => local.day(clock() - days * DAY);
 	return {
 		ago,
 		blocks: (where: string, ...bindings: (string | number)[]) =>
-			v.parse(
-				Blocks,
-				sql
-					.exec(
-						`SELECT day, start, end, what, place, phone, surprise FROM life WHERE ${where} ORDER BY day, start`,
-						...bindings,
-					)
-					.toArray(),
-			),
+			v
+				.parse(
+					Blocks,
+					sql
+						.exec(
+							`SELECT day, start, end, what, place, phone, surprise FROM life WHERE ${where}`,
+							...bindings,
+						)
+						.toArray(),
+				)
+				.sort((a, b) => a.day.localeCompare(b.day) || sinceDawn(a.start) - sinceDawn(b.start)),
 		moments: (since: string) =>
 			v.parse(
 				Moments,

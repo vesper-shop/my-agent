@@ -46,7 +46,7 @@ export interface JoinConfig {
 export interface Join {
 	request(applicant: Applicant): Promise<void>;
 	reply(user: string, text: string): Promise<void>;
-	check(user: string, handle: string): Promise<void>;
+	check(user: string, handle: string, last: boolean): Promise<void>;
 	failed(user: string): Promise<void>;
 	changed(user: string, inside: boolean): void;
 	expire(): Promise<void>;
@@ -211,7 +211,7 @@ export function createJoin({
 	async function close(row: Joined, why: string) {
 		set(row.user, "held", TRIES);
 		forget(row.user);
-		await tell({ id: `join:${row.user}`, text: notice(row, why), at: clock(), quiet: false });
+		await tell({ id: `join:${row.user}`, text: notice(row, why), at: clock() });
 	}
 	async function hold(row: Joined, why: string) {
 		await speak(row.user, row.name, NOW.held, []);
@@ -270,7 +270,7 @@ export function createJoin({
 			if (tries < TRIES) return set(user, "asking", tries);
 			await close(row, WHY.unmatched);
 		},
-		async check(user: string, handle: string) {
+		async check(user: string, handle: string, last: boolean) {
 			const row = find(user);
 			if (row && row.status === "member") {
 				await admit(row);
@@ -280,6 +280,7 @@ export function createJoin({
 			if (taken(handle, user)) return hold(row, WHY.taken);
 			const found = await account(handle);
 			if (found === null) {
+				if (!last) throw new Error(`X account ${handle} not found yet`);
 				if (row.tries >= TRIES) return hold(row, WHY.unmatched);
 				await speak(user, row.name, NOW.missing(handle), []);
 				return set(user, "asking", row.tries);

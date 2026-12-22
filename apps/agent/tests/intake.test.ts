@@ -13,7 +13,7 @@ function setup(decide: Decide | null = null) {
 	const reacted: string[] = [];
 	const channel: Channel = {
 		send: async () => "1",
-		sticker: async () => {},
+		sticker: async () => "3",
 		photo: async () => "2",
 		typing: async () => {},
 		react: async (_chat, messageId, reaction) => void reacted.push(`${messageId}:${reaction}`),
@@ -73,7 +73,7 @@ function setup(decide: Decide | null = null) {
 		weigh: async (id) => void weighed.push(id),
 		perceive: async (_id, h) => void heard.push(h),
 	});
-	return { intake, events, heard, woke, looked, linked, reacted, weighed };
+	return { intake, persona, events, heard, woke, looked, linked, reacted, weighed };
 }
 
 const base: Pick<InboundMessage, "channel" | "senderId" | "sentAt"> = {
@@ -123,6 +123,18 @@ describe("intake", () => {
 		expect(heard).toMatchObject([{ at: null, addressed: true }]);
 	});
 
+	it("contact", async () => {
+		const { intake, persona, heard } = setup();
+		const samples = async () => (await persona.inspect()).snapshot.user.samples;
+		await intake.read({ ...group("1", "7"), from: "Ann" }, false);
+		await intake.read({ ...group("2", "8"), kind: "post" }, false);
+		await intake.read({ ...group("3", "9"), addressed: false }, false);
+		expect(await samples()).toBe(0);
+		await intake.read(group("4", "10"), false);
+		expect(await samples()).toBe(1);
+		expect(heard.map((h) => h.from)).toEqual(["Ann", null, null, null]);
+	});
+
 	it("per chat", async () => {
 		const { intake, events } = setup();
 		await intake.read(group("1", "7"), false);
@@ -157,7 +169,7 @@ describe("intake", () => {
 
 	it("no senses", async () => {
 		const { intake, woke } = setup();
-		await intake.perceive({ text: "在吗", addressed: true, at: null });
+		await intake.perceive({ text: "在吗", addressed: true, from: null, at: null });
 		expect(woke).toEqual([3000]);
 	});
 
@@ -184,14 +196,17 @@ describe("intake", () => {
 		);
 		const at = { chat: "telegram:42", messageId: "5" };
 		await intake.read(dm("1", "5"), false);
-		await intake.perceive({ text: "不想活了", addressed: true, at });
+		await intake.perceive({ text: "不想活了", addressed: true, from: null, at });
 		expect(woke).toEqual([0]);
 		expect(reacted).toEqual(["5:heart"]);
 	});
 
 	it("waits out a missed perception", async () => {
 		const { intake, woke } = setup();
-		await intake.missed();
+		const heard: Heard = { text: "在吗", addressed: true, from: null, at: null };
+		await intake.missed({ ...heard, addressed: false });
+		expect(woke).toEqual([]);
+		await intake.missed(heard);
 		expect(woke).toEqual([3000]);
 	});
 });

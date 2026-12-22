@@ -6,7 +6,7 @@ import { at, run, xiaoman } from "./kit";
 
 const heard = (time: number, text: string, reading: Reading): SimEvent[] => [
 	{ at: time, user: text },
-	{ at: time, sensed: fromAnswers(parsePerception(jev(reading)), text, true) },
+	{ at: time, sensed: fromAnswers(parsePerception(jev(reading)), text, true, null) },
 	{ at: time + 60_000, companion: "…" },
 ];
 
@@ -86,7 +86,6 @@ describe("《少年维特之烦恼》", () => {
 	it("calm farewell crisis", () => {
 		expect(r.at(at(0, 23, 55))).toMatchObject({
 			stakes: true,
-			tier: "main",
 			reasoning: "medium",
 			mode: "reflective",
 		});

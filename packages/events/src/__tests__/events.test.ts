@@ -34,7 +34,6 @@ describe("events", () => {
 			at: AT + 60_000,
 			ref: null,
 			user: false,
-			quiet: false,
 		});
 		events.push({
 			chat: null,
@@ -43,7 +42,6 @@ describe("events", () => {
 			at: AT,
 			ref: 3,
 			user: true,
-			quiet: false,
 		});
 		events.push({
 			chat: null,
@@ -52,7 +50,6 @@ describe("events", () => {
 			at: AT,
 			ref: 3,
 			user: true,
-			quiet: false,
 		});
 		expect(events.queued(null)).toEqual({
 			chat: null,
@@ -67,7 +64,7 @@ describe("events", () => {
 
 	it("per chat", () => {
 		const events = setup();
-		const user = { ref: 1, user: true, quiet: false };
+		const user = { ref: 1, user: true };
 		events.push({ ...user, chat: "telegram:-100", id: "telegram:1", text: "群里", at: AT });
 		events.push({ ...user, chat: "telegram:42", id: "telegram:2", text: "私聊", at: AT + 1 });
 		events.push({ ...user, chat: null, id: "mail:1", text: "（邮件）", at: AT + 2, user: false });
@@ -91,7 +88,6 @@ describe("events", () => {
 			at: AT,
 			ref: null,
 			user: false,
-			quiet: false,
 		});
 		events.push({
 			chat: null,
@@ -100,7 +96,6 @@ describe("events", () => {
 			at: AT,
 			ref: 3,
 			user: true,
-			quiet: false,
 		});
 		events.done(["x:1"], false);
 		expect(events.answering()).toBe(false);
@@ -119,7 +114,6 @@ describe("events", () => {
 			at: AT,
 			ref: 3,
 			user: true,
-			quiet: false,
 		});
 		events.done(["telegram:1"], true);
 		events.push({
@@ -129,28 +123,8 @@ describe("events", () => {
 			at: AT,
 			ref: null,
 			user: false,
-			quiet: false,
 		});
 		events.done(["share:1"], true);
 		expect(events.answering()).toBe(false);
-	});
-
-	it("keeps an old reply with ref", () => {
-		const sql = nodeSql();
-		sql.exec(
-			"CREATE TABLE replying (id INTEGER PRIMARY KEY CHECK (id = 0), them INTEGER NOT NULL DEFAULT 0 CHECK (them IN (0, 1)), ref INTEGER)",
-		);
-		const events = createEvents({ sql, timezone: "Asia/Shanghai", theirs: "Asia/Shanghai" });
-		events.push({
-			chat: null,
-			id: "telegram:1",
-			text: "在吗",
-			at: AT,
-			ref: 3,
-			user: true,
-			quiet: false,
-		});
-		events.done(["telegram:1"], true);
-		expect(events.answering()).toBe(true);
 	});
 });

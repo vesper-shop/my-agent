@@ -47,7 +47,6 @@ describe("《祝福》鲁迅：同一个悲伤的故事被反复讲述", () => {
 			expect(r.at(at(0, 14) + m * MIN)).toMatchObject({
 				stakes: true,
 				reasoning: "medium",
-				tier: "main",
 			});
 	});
 
@@ -185,7 +184,7 @@ describe("《苦恼》契诃夫：深夜无人可诉", () => {
 
 	it("wakes up", () => {
 		expect(night.alertness).toBe("asleep");
-		expect(night).toMatchObject({ stakes: true, tier: "main", reasoning: "medium" });
+		expect(night).toMatchObject({ stakes: true, reasoning: "medium" });
 		expect(night.maxBubbles).toBeGreaterThanOrEqual(2);
 	});
 });
@@ -336,7 +335,6 @@ describe("《少年维特之烦恼》歌德：深夜的绝望（危机覆盖）"
 			alertness: "awake",
 			mode: "reflective",
 			stakes: true,
-			tier: "main",
 			reasoning: "medium",
 		});
 		expect(night.tendency).not.toBe("confront");

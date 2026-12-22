@@ -16,6 +16,7 @@ import { appraisal, character } from "./fixture";
 const traits = deriveTraits(character.ocean);
 const MIN = 60_000;
 const still = () => 0;
+const together = () => 0;
 const calm = { mood: { ...traits.home }, emotions: [], momentum: { v: 0, h: 0 }, stress: 0 };
 
 describe("mood momentum", () => {
@@ -55,7 +56,7 @@ describe("mood momentum", () => {
 describe("allostatic load", () => {
 	it("stress", () => {
 		const tense = { ...calm, mood: { p: -0.8, a: 0.8, d: -0.5 } };
-		const after = advanceAffect(tense, traits, 0, 60 * MIN, still, 0);
+		const after = advanceAffect(tense, traits, 0, 60 * MIN, still, 0, together);
 		expect(after.stress).toBeGreaterThan(0.2);
 		const relaxed = advanceAffect(
 			{ ...after, mood: { ...traits.home } },
@@ -64,6 +65,7 @@ describe("allostatic load", () => {
 			90 * MIN,
 			still,
 			0,
+			together,
 		);
 		expect(relaxed.stress).toBeLessThan(after.stress);
 		expect(relaxed.stress).toBeGreaterThan(after.stress * 0.2);
@@ -137,7 +139,6 @@ describe("user belief", () => {
 
 describe("generation policy (actuation)", () => {
 	const base: ExpressionInput = {
-		traits,
 		openness: 0.7,
 		extraversion: 0.4,
 		alertness: "awake",
@@ -173,15 +174,13 @@ describe("generation policy (actuation)", () => {
 	});
 
 	it("reasoning", () => {
-		expect(policy({})).toMatchObject({ reasoning: "low", tier: "main" });
+		expect(policy({})).toMatchObject({ reasoning: "low" });
 		expect(policy({ mode: "reactive" })).toMatchObject({ reasoning: "none" });
 		expect(policy({ alertness: "sleepy", tiredness: 60 })).toMatchObject({
 			reasoning: "none",
-			tier: "fast",
 		});
 		expect(policy({ alertness: "sleepy", tiredness: 60, stakes: true })).toMatchObject({
 			reasoning: "medium",
-			tier: "main",
 		});
 	});
 
@@ -194,7 +193,7 @@ describe("generation policy (actuation)", () => {
 			stress: 0.8,
 		});
 		expect(p.temperature).toBeLessThanOrEqual(0.7);
-		expect(p).toMatchObject({ reasoning: "medium", tier: "main" });
+		expect(p).toMatchObject({ reasoning: "medium" });
 		expect(p.maxBubbles).toBeGreaterThanOrEqual(2);
 		expect(p.length.max).toBeGreaterThan(policy({ alertness: "asleep", tiredness: 80 }).length.max);
 	});
