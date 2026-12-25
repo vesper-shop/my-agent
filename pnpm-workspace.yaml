@@ -10,6 +10,6 @@ allowBuilds:
   workerd: true
 
 overrides:
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
 
 minimumReleaseAge: 1440
